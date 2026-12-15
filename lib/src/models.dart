@@ -95,6 +95,7 @@ class ScannerSnapshot {
     this.torchAvailable = false,
     this.torchEnabled = false,
     this.cameraFacing = ScannerCameraFacing.unknown,
+    this.availableCameras,
     this.zoom = 1,
     this.isInitialized = false,
     this.isRunning = false,
@@ -108,6 +109,7 @@ class ScannerSnapshot {
   final bool torchAvailable;
   final bool torchEnabled;
   final ScannerCameraFacing cameraFacing;
+  final int? availableCameras;
   final double zoom;
   final bool isInitialized;
   final bool isRunning;
@@ -121,6 +123,7 @@ class ScannerSnapshot {
     bool? torchAvailable,
     bool? torchEnabled,
     ScannerCameraFacing? cameraFacing,
+    int? availableCameras,
     double? zoom,
     bool? isInitialized,
     bool? isRunning,
@@ -134,6 +137,7 @@ class ScannerSnapshot {
     torchAvailable: torchAvailable ?? this.torchAvailable,
     torchEnabled: torchEnabled ?? this.torchEnabled,
     cameraFacing: cameraFacing ?? this.cameraFacing,
+    availableCameras: availableCameras ?? this.availableCameras,
     zoom: zoom ?? this.zoom,
     isInitialized: isInitialized ?? this.isInitialized,
     isRunning: isRunning ?? this.isRunning,
@@ -175,6 +179,7 @@ class ScannerEngineState {
     this.torchAvailable = false,
     this.torchEnabled = false,
     this.cameraFacing = ScannerCameraFacing.unknown,
+    this.availableCameras,
     this.zoom = 1,
     this.isInitialized = false,
     this.isRunning = false,
@@ -189,6 +194,7 @@ class ScannerEngineState {
   final bool torchAvailable;
   final bool torchEnabled;
   final ScannerCameraFacing cameraFacing;
+  final int? availableCameras;
   final double zoom;
   final bool isInitialized;
   final bool isRunning;

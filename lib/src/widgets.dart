@@ -79,6 +79,28 @@ class ScannerControlStyle {
 
   /// Optional horizontal alignment override in the control row.
   final AlignmentGeometry? position;
+
+  ScannerControlStyle copyWith({
+    bool? visible,
+    bool? enabled,
+    IconData? icon,
+    String? label,
+    Color? color,
+    double? iconSize,
+    double? size,
+    EdgeInsetsGeometry? padding,
+    AlignmentGeometry? position,
+  }) => ScannerControlStyle(
+    visible: visible ?? this.visible,
+    enabled: enabled ?? this.enabled,
+    icon: icon ?? this.icon,
+    label: label ?? this.label,
+    color: color ?? this.color,
+    iconSize: iconSize ?? this.iconSize,
+    size: size ?? this.size,
+    padding: padding ?? this.padding,
+    position: position ?? this.position,
+  );
 }
 
 /// Builders for replacing any package-owned scanner component.
@@ -215,8 +237,8 @@ class _ScannerScreen extends StatefulWidget {
 }
 
 class _ScannerScreenState extends State<_ScannerScreen> {
-  late final FlexibleScannerController _controller;
-  late final bool _ownsController;
+  late FlexibleScannerController _controller;
+  late bool _ownsController;
 
   @override
   void initState() {
@@ -229,10 +251,14 @@ class _ScannerScreenState extends State<_ScannerScreen> {
   @override
   void didUpdateWidget(covariant _ScannerScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.controller != widget.controller) {
-      throw FlutterError(
-        'FlexibleScanner controller cannot be replaced after creation.',
-      );
+    if (oldWidget.controller != widget.controller ||
+        (widget.controller == null && oldWidget.config != widget.config)) {
+      final previousController = _controller;
+      final disposePrevious = _ownsController;
+      _ownsController = widget.controller == null;
+      _controller =
+          widget.controller ?? FlexibleScannerController(config: widget.config);
+      if (disposePrevious) unawaited(previousController.dispose());
     }
   }
 
@@ -320,11 +346,12 @@ class FlexibleScannerView extends StatefulWidget {
 }
 
 class _FlexibleScannerViewState extends State<FlexibleScannerView> {
-  late final FlexibleScannerController _controller;
-  late final bool _ownsController;
+  late FlexibleScannerController _controller;
+  late bool _ownsController;
   StreamSubscription<ScannerResult>? _resultSubscription;
   ScannerResult? _lastResult;
   bool _showResult = false;
+  bool _showEmptyResult = false;
   bool _resultUiOpen = false;
 
   ScannerConfig get _config => _controller.config;
@@ -335,25 +362,36 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
     _ownsController = widget.controller == null;
     _controller =
         widget.controller ?? FlexibleScannerController(config: widget.config);
+    _attachController();
+  }
+
+  void _attachController() {
     _resultSubscription = _controller.results.listen(_handleResult);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _controller
-          .initialize()
-          .then((_) {
-            if (_config.autoStart) return _controller.start();
-          })
-          .catchError((Object _) {});
+      final startup = _config.autoStart
+          ? _controller.start()
+          : _controller.initialize();
+      startup.catchError((Object _) {});
     });
   }
 
   @override
   void didUpdateWidget(covariant FlexibleScannerView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.controller != widget.controller) {
-      throw FlutterError(
-        'FlexibleScannerView controller cannot be replaced after creation.',
-      );
+    if (oldWidget.controller != widget.controller ||
+        (widget.controller == null && oldWidget.config != widget.config)) {
+      final previousController = _controller;
+      final disposePrevious = _ownsController;
+      unawaited(_resultSubscription?.cancel());
+      _ownsController = widget.controller == null;
+      _controller =
+          widget.controller ?? FlexibleScannerController(config: widget.config);
+      _lastResult = null;
+      _showResult = false;
+      _showEmptyResult = false;
+      _attachController();
+      if (disposePrevious) unawaited(previousController.dispose());
     }
   }
 
@@ -361,6 +399,7 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
     if (!mounted) return;
     setState(() {
       _lastResult = result;
+      _showEmptyResult = false;
       _showResult =
           result.isValid &&
           _config.resultPresentation == ScannerResultPresentation.overlay;
@@ -521,6 +560,24 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
                   ),
                 ),
               ),
+            if (_showEmptyResult)
+              Positioned(
+                left: 20,
+                right: 20,
+                bottom: widget.showControls ? 90 : 20,
+                child: Material(
+                  color: widget.theme.controlBackgroundColor,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Text(
+                      widget.localization.emptyResult,
+                      textAlign: TextAlign.center,
+                      style: widget.theme.textStyle,
+                    ),
+                  ),
+                ),
+              ),
           ],
         );
       },
@@ -607,8 +664,9 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
       case ScannerState.disposed:
         return const SizedBox.shrink();
     }
-    if (builder != null)
+    if (builder != null) {
       return Center(child: builder(context, _controller, state));
+    }
     return Center(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
@@ -670,7 +728,9 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
                   _control(
                     context,
                     'cameraSwitch',
-                    widget.builders.cameraSwitch,
+                    widget.builders.cameraSwitch.copyWith(
+                      enabled: (snapshot.availableCameras ?? 0) > 1,
+                    ),
                     Icons.cameraswitch,
                     widget.localization.switchCamera,
                     _controller.switchCamera,
@@ -784,7 +844,7 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
               label: style.label ?? widget.localization.zoom,
               child: Slider(
                 value: snapshot.zoom.clamp(0.0, 1.0),
-                onChanged: style.enabled
+                onChanged: style.enabled && snapshot.isRunning
                     ? (value) => _controller.setZoom(value)
                     : null,
                 activeColor: style.color ?? widget.theme.accentColor,
@@ -805,9 +865,16 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
   Future<void> _pickImage() async {
     final picker = _config.imagePicker;
     if (picker == null) return;
-    final path = await picker();
-    if (path == null || path.isEmpty) return;
-    await _controller.scanImage(path);
+    try {
+      final path = await picker();
+      if (path == null || path.isEmpty) return;
+      final results = await _controller.scanImage(path);
+      if (mounted && results.isEmpty) {
+        setState(() => _showEmptyResult = true);
+      }
+    } catch (_) {
+      // The controller exposes the platform failure in its error state.
+    }
   }
 
   Future<void> _manualEntry() async {

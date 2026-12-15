@@ -25,10 +25,12 @@ class ScannerFeedbackConfig {
     bool? vibrate,
     FutureOr<void> Function()? playSound,
     FutureOr<void> Function(ScannerResult result)? onScan,
+    bool clearPlaySound = false,
+    bool clearOnScan = false,
   }) => ScannerFeedbackConfig(
     vibrate: vibrate ?? this.vibrate,
-    playSound: playSound ?? this.playSound,
-    onScan: onScan ?? this.onScan,
+    playSound: clearPlaySound ? null : playSound ?? this.playSound,
+    onScan: clearOnScan ? null : onScan ?? this.onScan,
   );
 }
 
@@ -100,6 +102,10 @@ class ScannerConfig {
     Future<String?> Function()? imagePicker,
     bool? autoCloseOnResult,
     ScannerResultPresentation? resultPresentation,
+    bool clearScanWindow = false,
+    bool clearValidator = false,
+    bool clearPermissionHandler = false,
+    bool clearImagePicker = false,
   }) => ScannerConfig(
     mode: mode ?? this.mode,
     formats: List.unmodifiable(formats ?? this.formats),
@@ -112,12 +118,14 @@ class ScannerConfig {
     autoStart: autoStart ?? this.autoStart,
     initialFacing: initialFacing ?? this.initialFacing,
     initialZoom: initialZoom ?? this.initialZoom,
-    scanWindow: scanWindow ?? this.scanWindow,
+    scanWindow: clearScanWindow ? null : scanWindow ?? this.scanWindow,
     overlay: overlay ?? this.overlay,
     feedback: feedback ?? this.feedback,
-    validator: validator ?? this.validator,
-    permissionHandler: permissionHandler ?? this.permissionHandler,
-    imagePicker: imagePicker ?? this.imagePicker,
+    validator: clearValidator ? null : validator ?? this.validator,
+    permissionHandler: clearPermissionHandler
+        ? null
+        : permissionHandler ?? this.permissionHandler,
+    imagePicker: clearImagePicker ? null : imagePicker ?? this.imagePicker,
     autoCloseOnResult: autoCloseOnResult ?? this.autoCloseOnResult,
     resultPresentation: resultPresentation ?? this.resultPresentation,
   );
@@ -202,4 +210,40 @@ class ScannerLocalization {
   final String gallery;
   final String zoom;
   final String close;
+
+  ScannerLocalization copyWith({
+    String? title,
+    String? instruction,
+    String? loading,
+    String? permission,
+    String? error,
+    String? invalid,
+    String? success,
+    String? emptyResult,
+    String? manualEntry,
+    String? cancel,
+    String? submit,
+    String? flashlight,
+    String? switchCamera,
+    String? gallery,
+    String? zoom,
+    String? close,
+  }) => ScannerLocalization(
+    title: title ?? this.title,
+    instruction: instruction ?? this.instruction,
+    loading: loading ?? this.loading,
+    permission: permission ?? this.permission,
+    error: error ?? this.error,
+    invalid: invalid ?? this.invalid,
+    success: success ?? this.success,
+    emptyResult: emptyResult ?? this.emptyResult,
+    manualEntry: manualEntry ?? this.manualEntry,
+    cancel: cancel ?? this.cancel,
+    submit: submit ?? this.submit,
+    flashlight: flashlight ?? this.flashlight,
+    switchCamera: switchCamera ?? this.switchCamera,
+    gallery: gallery ?? this.gallery,
+    zoom: zoom ?? this.zoom,
+    close: close ?? this.close,
+  );
 }

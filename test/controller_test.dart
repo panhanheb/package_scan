@@ -85,6 +85,26 @@ void main() {
       await controller.dispose();
     });
 
+    test('an invalid result is emitted and scanning continues', () async {
+      final engine = FakeScannerEngine();
+      final controller = FlexibleScannerController(
+        engine: engine,
+        config: ScannerConfig(validator: (_) async => false),
+      );
+      final results = <ScannerResult>[];
+      final subscription = controller.results.listen(results.add);
+
+      await controller.start();
+      engine.emit(<ScannerEngineBarcode>[_barcode('rejected')]);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(results.single.isValid, isFalse);
+      expect(engine.stopCount, 0);
+      expect(controller.state.value, ScannerState.scanning);
+      await subscription.cancel();
+      await controller.dispose();
+    });
+
     test('denied permission stops before starting the camera', () async {
       final engine = FakeScannerEngine();
       final controller = FlexibleScannerController(
@@ -107,6 +127,25 @@ void main() {
       await expectLater(controller.start(), throwsStateError);
       expect(controller.state.value, ScannerState.error);
       expect(controller.snapshot.value.error?.code, 'engine_error');
+      await controller.dispose();
+    });
+
+    test('pauses in background and resumes only the active scanner', () async {
+      final engine = FakeScannerEngine();
+      final controller = FlexibleScannerController(engine: engine);
+
+      await controller.start();
+      controller.didChangeAppLifecycleState(AppLifecycleState.paused);
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+
+      expect(controller.state.value, ScannerState.paused);
+      expect(engine.state.value.isRunning, isFalse);
+
+      controller.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+
+      expect(controller.state.value, ScannerState.scanning);
+      expect(engine.state.value.isRunning, isTrue);
       await controller.dispose();
     });
 

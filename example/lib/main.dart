@@ -236,34 +236,71 @@ class _ScannerDemoPageState extends State<ScannerDemoPage> {
     }
     if (widget.kind == DemoKind.themePlayground) {
       return ScannerBuilders(
-        overlayBuilder: (context, constraints, state) => Stack(
-          fit: StackFit.expand,
-          children: <Widget>[
-            ScannerOverlay(
-              config: _config.overlay.copyWith(
-                width: _frameWidth,
-                borderWidth: _borderWidth,
-                borderColor: _frameColor,
-                opacity: _opacity,
-                shape: _shape,
-                animation: _config.overlay.animation.copyWith(
-                  enabled: _animationEnabled,
-                ),
+        layoutBuilder: (context, controller, state) => LayoutBuilder(
+          builder: (context, constraints) {
+            final size = constraints.biggest;
+            final width = _frameWidth.clamp(0.0, size.width);
+            var height = _config.overlay.height.clamp(0.0, size.height);
+            if (_shape == ScannerOverlayShape.square ||
+                _shape == ScannerOverlayShape.circle) {
+              height = width;
+            }
+            final scanWindow = Rect.fromCenter(
+              center: size.center(Offset.zero),
+              width: width,
+              height: height,
+            );
+            final overlay = _config.overlay.copyWith(
+              width: _frameWidth,
+              height:
+                  _shape == ScannerOverlayShape.square ||
+                      _shape == ScannerOverlayShape.circle
+                  ? _frameWidth
+                  : _config.overlay.height,
+              borderWidth: _borderWidth,
+              borderColor: _frameColor,
+              opacity: _opacity,
+              shape: _shape,
+              animation: _config.overlay.animation.copyWith(
+                enabled: _animationEnabled,
               ),
-            ),
-            Positioned(
-              left: 12,
-              right: 12,
-              top: 12,
-              child: _playgroundControls(),
-            ),
-          ],
+            );
+            return Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                controller.engine.buildCameraView(
+                  scanWindow: controller.snapshot.value.supportsScanWindow
+                      ? scanWindow
+                      : null,
+                ),
+                ScannerOverlay(config: overlay),
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  top: 12,
+                  child: _playgroundControls(),
+                ),
+                if (_buttonsVisible)
+                  Positioned(
+                    left: 20,
+                    right: 20,
+                    bottom: 12,
+                    child: _playgroundCameraControls(controller),
+                  ),
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: _buttonsVisible ? 84 : 16,
+                  child: Text(
+                    state == ScannerState.error ? 'Camera error' : _instruction,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
-        instructionBuilder: (context, controller, state) =>
-            Text(_instruction, style: const TextStyle(color: Colors.white)),
-        flashlight: ScannerControlStyle(visible: _buttonsVisible),
-        cameraSwitch: ScannerControlStyle(visible: _buttonsVisible),
-        gallery: ScannerControlStyle(visible: _buttonsVisible),
       );
     }
     return const ScannerBuilders();
@@ -367,6 +404,42 @@ class _ScannerDemoPageState extends State<ScannerDemoPage> {
       ),
     ),
   );
+
+  Widget _playgroundCameraControls(FlexibleScannerController controller) =>
+      Material(
+        color: Colors.black.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(28),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: <Widget>[
+            IconButton(
+              tooltip: 'Toggle flashlight',
+              onPressed: () => _runCameraAction(controller.toggleTorch),
+              icon: const Icon(Icons.flashlight_on),
+              color: _frameColor,
+            ),
+            IconButton(
+              tooltip: 'Switch camera',
+              onPressed: () => _runCameraAction(controller.switchCamera),
+              icon: const Icon(Icons.cameraswitch),
+              color: _frameColor,
+            ),
+            if (controller.snapshot.value.supportsZoom)
+              SizedBox(
+                width: 150,
+                child: Slider(
+                  value: controller.snapshot.value.zoom.clamp(0.0, 1.0),
+                  onChanged: (value) =>
+                      _runCameraAction(() => controller.setZoom(value)),
+                ),
+              ),
+          ],
+        ),
+      );
+
+  void _runCameraAction(Future<void> Function() action) {
+    unawaited(action().catchError((Object _) {}));
+  }
 
   @override
   Widget build(BuildContext context) {

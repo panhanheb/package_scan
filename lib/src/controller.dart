@@ -52,6 +52,7 @@ class FlexibleScannerController with WidgetsBindingObserver {
   bool _singleResultAccepted = false;
   bool _disposing = false;
   bool _disposed = false;
+  int _generation = 0;
   DateTime? _lastAcceptedCapture;
   Future<void>? _disposeFuture;
 
@@ -77,21 +78,11 @@ class FlexibleScannerController with WidgetsBindingObserver {
 
   /// Start live camera scanning, requesting camera permission as needed.
   Future<void> start() => _enqueue<void>(() async {
-    await _initializeCore();
     if (_singleResultAccepted && config.mode == ScannerMode.single) return;
     _manualPause = false;
     _snapshot.value = _snapshot.value.copyWith(clearError: true);
-    final permissionHandler = config.permissionHandler;
-    if (permissionHandler != null) {
-      final status = await permissionHandler.requestCameraPermission();
-      if (status != ScannerPermissionStatus.granted) {
-        _snapshot.value = _snapshot.value.copyWith(permission: status);
-        _state.value = status == ScannerPermissionStatus.denied
-            ? ScannerState.permissionDenied
-            : ScannerState.idle;
-        return;
-      }
-    }
+    if (!await _requestPermission()) return;
+    await _initializeCore();
     _state.value = ScannerState.initializing;
     try {
       await engine.start();
@@ -154,6 +145,7 @@ class FlexibleScannerController with WidgetsBindingObserver {
 
   /// Submit a manually entered code through the same validation and result path.
   Future<ScannerResult?> submitCode(String value) async {
+    _ensureUsable();
     final trimmed = value.trim();
     if (trimmed.isEmpty) return null;
     final result = await _processCapture(
@@ -170,6 +162,7 @@ class FlexibleScannerController with WidgetsBindingObserver {
 
   /// Clear duplicate state and allow a new single result to be accepted.
   Future<void> reset() => _enqueue<void>(() async {
+    _generation++;
     _recentCodes.clear();
     _processingCodes.clear();
     _lastAcceptedCapture = null;
@@ -205,22 +198,24 @@ class FlexibleScannerController with WidgetsBindingObserver {
   }
 
   Future<void> _startCore() async {
-    await _initializeCore();
     if (_singleResultAccepted && config.mode == ScannerMode.single) return;
-    final permissionHandler = config.permissionHandler;
-    if (permissionHandler != null) {
-      final status = await permissionHandler.requestCameraPermission();
-      if (status != ScannerPermissionStatus.granted) {
-        _snapshot.value = _snapshot.value.copyWith(permission: status);
-        _state.value = status == ScannerPermissionStatus.denied
-            ? ScannerState.permissionDenied
-            : ScannerState.idle;
-        return;
-      }
-    }
+    if (!await _requestPermission()) return;
+    await _initializeCore();
     _state.value = ScannerState.initializing;
     await engine.start();
     _syncStateFromEngine();
+  }
+
+  Future<bool> _requestPermission() async {
+    final permissionHandler = config.permissionHandler;
+    if (permissionHandler == null) return true;
+    final status = await permissionHandler.requestCameraPermission();
+    if (status == ScannerPermissionStatus.granted) return true;
+    _snapshot.value = _snapshot.value.copyWith(permission: status);
+    _state.value = status == ScannerPermissionStatus.denied
+        ? ScannerState.permissionDenied
+        : ScannerState.idle;
+    return false;
   }
 
   Future<List<ScannerResult>> _processCapture(
@@ -230,6 +225,7 @@ class FlexibleScannerController with WidgetsBindingObserver {
     if (_disposed || _disposing || capture.barcodes.isEmpty) {
       return const <ScannerResult>[];
     }
+    final generation = _generation;
     if (_singleResultAccepted && config.mode == ScannerMode.single) {
       return const <ScannerResult>[];
     }
@@ -282,7 +278,7 @@ class FlexibleScannerController with WidgetsBindingObserver {
         }
       }
 
-      if (_disposed || _disposing) {
+      if (_disposed || _disposing || generation != _generation) {
         _processingCodes.remove(key);
         return List<ScannerResult>.unmodifiable(accepted);
       }
@@ -306,11 +302,13 @@ class FlexibleScannerController with WidgetsBindingObserver {
 
   void _runFeedback(ScannerResult result) {
     final feedback = config.feedback;
-    if (feedback.vibrate)
+    if (feedback.vibrate) {
       unawaited(HapticFeedback.selectionClick().catchError((Object _) {}));
+    }
     final sound = feedback.playSound;
-    if (sound != null)
+    if (sound != null) {
       unawaited(Future<void>.sync(sound).catchError((Object _) {}));
+    }
     final onScan = feedback.onScan;
     if (onScan != null) {
       unawaited(
@@ -320,12 +318,12 @@ class FlexibleScannerController with WidgetsBindingObserver {
   }
 
   void _handleEngineState() {
-    if (_disposed) return;
+    if (_disposed || _disposing) return;
     _syncStateFromEngine();
   }
 
   void _syncStateFromEngine() {
-    if (_disposed) return;
+    if (_disposed || _disposing) return;
     final value = engine.state.value;
     _snapshot.value = value.toSnapshot();
     if (value.error != null) {
@@ -404,16 +402,14 @@ class FlexibleScannerController with WidgetsBindingObserver {
       _ensureUsable();
       return operation();
     });
-    _operations = next.then<void>(
-      (_) {},
-      onError: (Object _, StackTrace __) {},
-    );
+    _operations = next.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     return next;
   }
 
   void _ensureUsable() {
-    if (_disposed || _disposing)
+    if (_disposed || _disposing) {
       throw StateError('Scanner controller has been disposed.');
+    }
   }
 
   /// Release subscriptions and the owned engine. Safe to call more than once.
@@ -422,6 +418,7 @@ class FlexibleScannerController with WidgetsBindingObserver {
   Future<void> _disposeCore() async {
     if (_disposed) return;
     _disposing = true;
+    _generation++;
     if (_observingLifecycle) {
       WidgetsBinding.instance.removeObserver(this);
       _observingLifecycle = false;
@@ -444,6 +441,7 @@ extension on ScannerEngineState {
     torchAvailable: torchAvailable,
     torchEnabled: torchEnabled,
     cameraFacing: cameraFacing,
+    availableCameras: availableCameras,
     zoom: zoom,
     isInitialized: isInitialized,
     isRunning: isRunning,

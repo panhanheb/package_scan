@@ -309,8 +309,9 @@ class ScannerOverlayPainter extends CustomPainter {
 
   void _drawAnimation(Canvas canvas, Rect rect, Paint borderPaint) {
     final animation = config.animation;
-    if (!animation.enabled || animation.style == ScannerAnimationStyle.none)
+    if (!animation.enabled || animation.style == ScannerAnimationStyle.none) {
       return;
+    }
     final paint = Paint()
       ..color = animation.color
       ..strokeWidth = animation.thickness

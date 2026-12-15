@@ -30,7 +30,8 @@ abstract interface class ScannerEngine {
 /// [ScannerEngine] implementation backed by `mobile_scanner`.
 class MobileScannerEngine implements ScannerEngine {
   MobileScannerEngine({ScannerConfig config = const ScannerConfig()})
-    : _controller = mobile.MobileScannerController(
+    : _config = config,
+      _controller = mobile.MobileScannerController(
         autoStart: false,
         facing: _toMobileFacing(config.initialFacing),
         formats: config.formats.map(_toMobileFormat).toList(growable: false),
@@ -47,6 +48,7 @@ class MobileScannerEngine implements ScannerEngine {
     _syncState();
   }
 
+  final ScannerConfig _config;
   final mobile.MobileScannerController _controller;
   final ValueNotifier<ScannerEngineState> _state =
       ValueNotifier<ScannerEngineState>(const ScannerEngineState());
@@ -54,8 +56,6 @@ class MobileScannerEngine implements ScannerEngine {
       StreamController<ScannerEngineCapture>.broadcast();
   late final StreamSubscription<mobile.BarcodeCapture> _captureSubscription;
   bool _disposed = false;
-
-  mobile.MobileScannerController get mobileController => _controller;
 
   @override
   ValueListenable<ScannerEngineState> get state => _state;
@@ -95,7 +95,10 @@ class MobileScannerEngine implements ScannerEngine {
 
   @override
   Future<ScannerEngineCapture?> scanImage(String path) async {
-    final capture = await _controller.analyzeImage(path);
+    final capture = await _controller.analyzeImage(
+      path,
+      formats: _config.formats.map(_toMobileFormat).toList(growable: false),
+    );
     return capture == null ? null : _mapCapture(capture);
   }
 
@@ -128,6 +131,7 @@ class MobileScannerEngine implements ScannerEngine {
         mobile.CameraFacing.external => ScannerCameraFacing.external,
         mobile.CameraFacing.unknown => ScannerCameraFacing.unknown,
       },
+      availableCameras: value.availableCameras,
       zoom: value.zoomScale,
       isInitialized: value.isInitialized,
       isRunning: value.isRunning,
