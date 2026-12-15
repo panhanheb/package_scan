@@ -1,0 +1,215 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import 'models.dart';
+import 'overlay.dart';
+
+/// How a successfully scanned result is presented by [FlexibleScannerView].
+enum ScannerResultPresentation { none, overlay, dialog, bottomSheet }
+
+/// Feedback callbacks run after a validated result is emitted.
+@immutable
+class ScannerFeedbackConfig {
+  const ScannerFeedbackConfig({
+    this.vibrate = false,
+    this.playSound,
+    this.onScan,
+  });
+
+  final bool vibrate;
+  final FutureOr<void> Function()? playSound;
+  final FutureOr<void> Function(ScannerResult result)? onScan;
+
+  ScannerFeedbackConfig copyWith({
+    bool? vibrate,
+    FutureOr<void> Function()? playSound,
+    FutureOr<void> Function(ScannerResult result)? onScan,
+  }) =>
+      ScannerFeedbackConfig(
+        vibrate: vibrate ?? this.vibrate,
+        playSound: playSound ?? this.playSound,
+        onScan: onScan ?? this.onScan,
+      );
+}
+
+/// Scanner behavior and detection options.
+@immutable
+class ScannerConfig {
+  const ScannerConfig({
+    this.mode = ScannerMode.single,
+    this.formats = const <ScannerBarcodeFormat>[],
+    this.detectionTimeout = const Duration(milliseconds: 250),
+    this.scanCooldown = Duration.zero,
+    this.duplicateWindow = const Duration(seconds: 2),
+    this.preventDuplicates = true,
+    this.detectMultipleBarcodes = true,
+    this.autoStart = true,
+    this.initialFacing = ScannerCameraFacing.back,
+    this.initialZoom = 1,
+    this.scanWindow,
+    this.overlay = const ScannerOverlayConfig(),
+    this.feedback = const ScannerFeedbackConfig(),
+    this.validator,
+    this.permissionHandler,
+    this.imagePicker,
+    this.autoCloseOnResult = false,
+    this.resultPresentation = ScannerResultPresentation.overlay,
+    this.resultPresentation = ScannerResultPresentation.overlay,
+  })  : assert(detectionTimeout >= Duration.zero),
+        assert(scanCooldown >= Duration.zero),
+        assert(duplicateWindow >= Duration.zero),
+        assert(initialZoom >= 0 && initialZoom <= 1);
+
+  final ScannerMode mode;
+  final List<ScannerBarcodeFormat> formats;
+  final Duration detectionTimeout;
+  final Duration scanCooldown;
+  final Duration duplicateWindow;
+  final bool preventDuplicates;
+  final bool detectMultipleBarcodes;
+  final bool autoStart;
+  final ScannerCameraFacing initialFacing;
+
+  /// Normalized zoom from 0 to 1 as required by mobile_scanner.
+  final double initialZoom;
+
+  /// A preview-relative detection rectangle. Engine support varies by platform.
+  final Rect? scanWindow;
+  final ScannerOverlayConfig overlay;
+  final ScannerFeedbackConfig feedback;
+  final ScannerResultValidator? validator;
+  final ScannerPermissionHandler? permissionHandler;
+
+  /// Optional platform image picker. Return an image path or null if cancelled.
+  final Future<String?> Function()? imagePicker;
+  final bool autoCloseOnResult;
+  final ScannerResultPresentation resultPresentation;
+  final ScannerResultPresentation resultPresentation;
+
+  ScannerConfig copyWith({
+    ScannerMode? mode,
+    List<ScannerBarcodeFormat>? formats,
+    Duration? detectionTimeout,
+    Duration? scanCooldown,
+    Duration? duplicateWindow,
+    bool? preventDuplicates,
+    bool? detectMultipleBarcodes,
+    bool? autoStart,
+    ScannerCameraFacing? initialFacing,
+    double? initialZoom,
+    Rect? scanWindow,
+    ScannerOverlayConfig? overlay,
+    ScannerFeedbackConfig? feedback,
+    ScannerResultValidator? validator,
+    ScannerPermissionHandler? permissionHandler,
+    Future<String?> Function()? imagePicker,
+    bool? autoCloseOnResult,
+    ScannerResultPresentation? resultPresentation,
+    ScannerResultPresentation? resultPresentation,
+  }) =>
+      ScannerConfig(
+        mode: mode ?? this.mode,
+        formats: List.unmodifiable(formats ?? this.formats),
+        detectionTimeout: detectionTimeout ?? this.detectionTimeout,
+        scanCooldown: scanCooldown ?? this.scanCooldown,
+        duplicateWindow: duplicateWindow ?? this.duplicateWindow,
+        preventDuplicates: preventDuplicates ?? this.preventDuplicates,
+        detectMultipleBarcodes:
+            detectMultipleBarcodes ?? this.detectMultipleBarcodes,
+        autoStart: autoStart ?? this.autoStart,
+        initialFacing: initialFacing ?? this.initialFacing,
+        initialZoom: initialZoom ?? this.initialZoom,
+        scanWindow: scanWindow ?? this.scanWindow,
+        overlay: overlay ?? this.overlay,
+        feedback: feedback ?? this.feedback,
+        validator: validator ?? this.validator,
+        permissionHandler: permissionHandler ?? this.permissionHandler,
+        imagePicker: imagePicker ?? this.imagePicker,
+        autoCloseOnResult: autoCloseOnResult ?? this.autoCloseOnResult,
+        resultPresentation: resultPresentation ?? this.resultPresentation,
+        resultPresentation: resultPresentation ?? this.resultPresentation,
+      );
+}
+
+/// Default color and shape styling for scanner-owned widgets.
+@immutable
+class ScannerThemeData {
+  const ScannerThemeData({
+    this.primaryColor = Colors.white,
+    this.accentColor = Colors.lightGreenAccent,
+    this.overlayColor = const Color(0x99000000),
+    this.controlBackgroundColor = const Color(0x66000000),
+    this.textStyle = const TextStyle(color: Colors.white),
+    this.iconSize = 28,
+    this.controlSize = 48,
+  });
+
+  final Color primaryColor;
+  final Color accentColor;
+  final Color overlayColor;
+  final Color controlBackgroundColor;
+  final TextStyle textStyle;
+  final double iconSize;
+  final double controlSize;
+
+  ScannerThemeData copyWith({
+    Color? primaryColor,
+    Color? accentColor,
+    Color? overlayColor,
+    Color? controlBackgroundColor,
+    TextStyle? textStyle,
+    double? iconSize,
+    double? controlSize,
+  }) =>
+      ScannerThemeData(
+        primaryColor: primaryColor ?? this.primaryColor,
+        accentColor: accentColor ?? this.accentColor,
+        overlayColor: overlayColor ?? this.overlayColor,
+        controlBackgroundColor:
+            controlBackgroundColor ?? this.controlBackgroundColor,
+        textStyle: textStyle ?? this.textStyle,
+        iconSize: iconSize ?? this.iconSize,
+        controlSize: controlSize ?? this.controlSize,
+      );
+}
+
+/// All default user-facing scanner strings.
+@immutable
+class ScannerLocalization {
+  const ScannerLocalization({
+    this.title = 'Scan code',
+    this.instruction = 'Align a code within the frame',
+    this.loading = 'Starting camera…',
+    this.permission = 'Camera access is required to scan codes.',
+    this.error = 'The camera could not be started.',
+    this.invalid = 'This code is not valid.',
+    this.success = 'Code scanned',
+    this.emptyResult = 'No code found in this image.',
+    this.manualEntry = 'Enter code manually',
+    this.cancel = 'Cancel',
+    this.submit = 'Scan',
+    this.flashlight = 'Toggle flashlight',
+    this.switchCamera = 'Switch camera',
+    this.gallery = 'Scan from gallery',
+    this.zoom = 'Zoom',
+    this.close = 'Close scanner',
+  });
+
+  final String title;
+  final String instruction;
+  final String loading;
+  final String permission;
+  final String error;
+  final String invalid;
+  final String success;
+  final String emptyResult;
+  final String manualEntry;
+  final String cancel;
+  final String submit;
+  final String flashlight;
+  final String switchCamera;
+  final String gallery;
+  final String zoom;
+  final String close;
+}
