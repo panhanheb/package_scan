@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flexible_scanner/flexible_scanner.dart';
+import 'package:mobileapp_scanner/mobileapp_scanner.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -1,4 +1,4 @@
-# flexible_scanner_example
+# mobileapp_scanner_example
 
 A new Flutter project.
 

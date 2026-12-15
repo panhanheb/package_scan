@@ -3,7 +3,7 @@
 ## Ready-to-use screen
 
 ```dart
-import 'package:flexible_scanner/flexible_scanner.dart';
+import 'package:mobileapp_scanner/mobileapp_scanner.dart';
 import 'package:material_ui/material_ui.dart';
 
 class QrScannerPage extends StatelessWidget {

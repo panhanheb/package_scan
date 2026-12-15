@@ -1,6 +1,6 @@
 # API reference
 
-The stable import is `package:flexible_scanner/flexible_scanner.dart`.
+The stable import is `package:mobileapp_scanner/mobileapp_scanner.dart`.
 
 ## Widgets
 

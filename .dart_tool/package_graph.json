@@ -1,10 +1,10 @@
 {
   "roots": [
-    "flexible_scanner"
+    "mobileapp_scanner"
   ],
   "packages": [
     {
-      "name": "flexible_scanner",
+      "name": "mobileapp_scanner",
       "version": "0.1.0",
       "dependencies": [
         "flutter",

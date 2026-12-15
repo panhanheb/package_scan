@@ -14,7 +14,7 @@
 - Avoid state-management dependencies and app-specific behavior.
 - Use the localization model/builders for default user-facing text.
 - Do not log, upload, persist, or automatically navigate to scanned values.
-- Keep public exports intentional in `lib/flexible_scanner.dart`.
+- Keep public exports intentional in `lib/mobileapp_scanner.dart`.
 - Document platform-specific engine limitations rather than implying unsupported behavior.
 
 Do not publish to pub.dev or create a production release without explicit approval.

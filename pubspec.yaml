@@ -1,7 +1,8 @@
-name: flexible_scanner
-description: A customizable QR code and barcode scanner for Flutter with widget and headless APIs.
+name: mobileapp_scanner
+description: A fully customizable Flutter QR code and barcode scanner.
 version: 0.1.0
-repository: https://github.com/panhanheb/package_scan
+repository: https://github.com/panhanheb/package_scan.git
+issue_tracker: https://github.com/panhanheb/package_scan.git/issues
 topics:
   - barcode
   - camera

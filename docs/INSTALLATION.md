@@ -4,7 +4,7 @@
 
 ```yaml
 dependencies:
-  flexible_scanner: ^0.1.0
+  mobileapp_scanner: ^0.1.0
 ```
 
 Run `flutter pub get`. The package uses `mobile_scanner` as its default engine and `material_ui` for the default Material widgets. It requires Flutter 3.47+ and Dart 3.13+.

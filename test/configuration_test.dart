@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flexible_scanner/flexible_scanner.dart';
+import 'package:mobileapp_scanner/mobileapp_scanner.dart';
 
 void main() {
   group('ScannerConfig', () {

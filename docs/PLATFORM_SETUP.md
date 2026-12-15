@@ -23,7 +23,7 @@ Add a clear camera usage explanation to `ios/Runner/Info.plist`:
 <string>Allow camera access to scan QR codes and barcodes.</string>
 ```
 
-If the host app uses `image_picker` for gallery scans, add `NSPhotoLibraryUsageDescription` with a separate explanation. The picker package handles the platform selection UI, while `flexible_scanner` analyzes the selected path.
+If the host app uses `image_picker` for gallery scans, add `NSPhotoLibraryUsageDescription` with a separate explanation. The picker package handles the platform selection UI, while `mobileapp_scanner` analyzes the selected path.
 
 Test camera scanning on a physical iPhone or iPad. The scanner engine documents restrictions for image analysis and some features in the iOS simulator.
 

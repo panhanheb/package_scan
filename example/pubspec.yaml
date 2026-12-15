@@ -1,5 +1,5 @@
-name: flexible_scanner_example
-description: Examples for the flexible_scanner Flutter package.
+name: mobileapp_scanner_example
+description: Examples for the mobileapp_scanner Flutter package.
 publish_to: none
 version: 1.0.0+1
 
@@ -10,7 +10,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  flexible_scanner:
+  mobileapp_scanner:
     path: ../
   image_picker: ^1.2.4
   material_ui: ^1.1.0

@@ -1,4 +1,4 @@
-# flexible_scanner
+# Mobile App Scanner (`mobileapp_scanner`)
 
 A Flutter package for QR code and barcode scanning with a replaceable camera engine and UI. Use the ready-to-run screen, embed the scanner view, or connect the controller to a fully custom layout.
 
@@ -21,7 +21,7 @@ A Flutter package for QR code and barcode scanning with a replaceable camera eng
 
 ```yaml
 dependencies:
-  flexible_scanner: ^0.1.0
+  mobileapp_scanner: ^0.1.0
 ```
 
 Then run `flutter pub get` and add the platform camera descriptions required by your app.
@@ -29,7 +29,7 @@ Then run `flutter pub get` and add the platform camera descriptions required by 
 ## Quick start
 
 ```dart
-import 'package:flexible_scanner/flexible_scanner.dart';
+import 'package:mobileapp_scanner/mobileapp_scanner.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ScanPage extends StatelessWidget {

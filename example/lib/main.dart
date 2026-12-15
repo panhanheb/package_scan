@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flexible_scanner/flexible_scanner.dart';
+import 'package:mobileapp_scanner/mobileapp_scanner.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 

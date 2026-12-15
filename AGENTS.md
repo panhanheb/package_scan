@@ -1,6 +1,6 @@
 # Repository guidance
 
-This repository contains the `flexible_scanner` Flutter package and its example app.
+This repository contains the `mobileapp_scanner` Flutter package and its example app.
 
 ## Development
 

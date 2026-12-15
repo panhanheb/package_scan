@@ -212,7 +212,7 @@
       "languageVersion": "3.13"
     },
     {
-      "name": "flexible_scanner",
+      "name": "mobileapp_scanner",
       "rootUri": "../",
       "packageUri": "lib/",
       "languageVersion": "3.13"
