@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
@@ -67,13 +65,13 @@ class ScannerResult {
   final List<Offset> corners;
 
   ScannerResult copyWith({bool? isValid}) => ScannerResult(
-        value: value,
-        format: format,
-        timestamp: timestamp,
-        rawBytes: rawBytes,
-        isValid: isValid ?? this.isValid,
-        corners: corners,
-      );
+    value: value,
+    format: format,
+    timestamp: timestamp,
+    rawBytes: rawBytes,
+    isValid: isValid ?? this.isValid,
+    corners: corners,
+  );
 }
 
 /// A structured, value-safe scanner failure.
@@ -100,6 +98,9 @@ class ScannerSnapshot {
     this.zoom = 1,
     this.isInitialized = false,
     this.isRunning = false,
+    this.supportsZoom = false,
+    this.supportsImageAnalysis = false,
+    this.supportsScanWindow = false,
     this.error,
   });
 
@@ -110,6 +111,9 @@ class ScannerSnapshot {
   final double zoom;
   final bool isInitialized;
   final bool isRunning;
+  final bool supportsZoom;
+  final bool supportsImageAnalysis;
+  final bool supportsScanWindow;
   final ScannerError? error;
 
   ScannerSnapshot copyWith({
@@ -120,19 +124,24 @@ class ScannerSnapshot {
     double? zoom,
     bool? isInitialized,
     bool? isRunning,
+    bool? supportsZoom,
+    bool? supportsImageAnalysis,
+    bool? supportsScanWindow,
     ScannerError? error,
     bool clearError = false,
-  }) =>
-      ScannerSnapshot(
-        permission: permission ?? this.permission,
-        torchAvailable: torchAvailable ?? this.torchAvailable,
-        torchEnabled: torchEnabled ?? this.torchEnabled,
-        cameraFacing: cameraFacing ?? this.cameraFacing,
-        zoom: zoom ?? this.zoom,
-        isInitialized: isInitialized ?? this.isInitialized,
-        isRunning: isRunning ?? this.isRunning,
-        error: clearError ? null : error ?? this.error,
-      );
+  }) => ScannerSnapshot(
+    permission: permission ?? this.permission,
+    torchAvailable: torchAvailable ?? this.torchAvailable,
+    torchEnabled: torchEnabled ?? this.torchEnabled,
+    cameraFacing: cameraFacing ?? this.cameraFacing,
+    zoom: zoom ?? this.zoom,
+    isInitialized: isInitialized ?? this.isInitialized,
+    isRunning: isRunning ?? this.isRunning,
+    supportsZoom: supportsZoom ?? this.supportsZoom,
+    supportsImageAnalysis: supportsImageAnalysis ?? this.supportsImageAnalysis,
+    supportsScanWindow: supportsScanWindow ?? this.supportsScanWindow,
+    error: clearError ? null : error ?? this.error,
+  );
 }
 
 /// Normalized frame data sent from an engine to a [FlexibleScannerController].
@@ -170,6 +179,9 @@ class ScannerEngineState {
     this.isInitialized = false,
     this.isRunning = false,
     this.isStarting = false,
+    this.supportsZoom = false,
+    this.supportsImageAnalysis = false,
+    this.supportsScanWindow = false,
     this.error,
   });
 
@@ -181,6 +193,9 @@ class ScannerEngineState {
   final bool isInitialized;
   final bool isRunning;
   final bool isStarting;
+  final bool supportsZoom;
+  final bool supportsImageAnalysis;
+  final bool supportsScanWindow;
   final ScannerError? error;
 }
 

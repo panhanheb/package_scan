@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Shape used for the visible scanner opening.
 enum ScannerOverlayShape { square, rectangle, circle, roundedRectangle, custom }
@@ -34,12 +34,12 @@ class ScannerOverlayConfig {
     this.backgroundColor = const Color(0x99000000),
     this.opacity = 0.6,
     this.animation = const ScannerAnimationConfig(),
-  })  : assert(width > 0),
-        assert(height > 0),
-        assert(borderWidth >= 0),
-        assert(cornerRadius >= 0),
-        assert(cornerLength >= 0),
-        assert(opacity >= 0 && opacity <= 1);
+  }) : assert(width > 0),
+       assert(height > 0),
+       assert(borderWidth >= 0),
+       assert(cornerRadius >= 0),
+       assert(cornerLength >= 0),
+       assert(opacity >= 0 && opacity <= 1);
 
   final bool enabled;
   final double width;
@@ -69,22 +69,21 @@ class ScannerOverlayConfig {
     Color? backgroundColor,
     double? opacity,
     ScannerAnimationConfig? animation,
-  }) =>
-      ScannerOverlayConfig(
-        enabled: enabled ?? this.enabled,
-        width: width ?? this.width,
-        height: height ?? this.height,
-        alignment: alignment ?? this.alignment,
-        shape: shape ?? this.shape,
-        borderStyle: borderStyle ?? this.borderStyle,
-        borderColor: borderColor ?? this.borderColor,
-        borderWidth: borderWidth ?? this.borderWidth,
-        cornerRadius: cornerRadius ?? this.cornerRadius,
-        cornerLength: cornerLength ?? this.cornerLength,
-        backgroundColor: backgroundColor ?? this.backgroundColor,
-        opacity: opacity ?? this.opacity,
-        animation: animation ?? this.animation,
-      );
+  }) => ScannerOverlayConfig(
+    enabled: enabled ?? this.enabled,
+    width: width ?? this.width,
+    height: height ?? this.height,
+    alignment: alignment ?? this.alignment,
+    shape: shape ?? this.shape,
+    borderStyle: borderStyle ?? this.borderStyle,
+    borderColor: borderColor ?? this.borderColor,
+    borderWidth: borderWidth ?? this.borderWidth,
+    cornerRadius: cornerRadius ?? this.cornerRadius,
+    cornerLength: cornerLength ?? this.cornerLength,
+    backgroundColor: backgroundColor ?? this.backgroundColor,
+    opacity: opacity ?? this.opacity,
+    animation: animation ?? this.animation,
+  );
 }
 
 /// Animation behavior for the default overlay.
@@ -97,8 +96,7 @@ class ScannerAnimationConfig {
     this.curve = Curves.easeInOut,
     this.color = Colors.redAccent,
     this.thickness = 2,
-  })  : assert(duration > Duration.zero),
-        assert(thickness >= 0);
+  }) : assert(thickness >= 0);
 
   final bool enabled;
   final ScannerAnimationStyle style;
@@ -114,15 +112,14 @@ class ScannerAnimationConfig {
     Curve? curve,
     Color? color,
     double? thickness,
-  }) =>
-      ScannerAnimationConfig(
-        enabled: enabled ?? this.enabled,
-        style: style ?? this.style,
-        duration: duration ?? this.duration,
-        curve: curve ?? this.curve,
-        color: color ?? this.color,
-        thickness: thickness ?? this.thickness,
-      );
+  }) => ScannerAnimationConfig(
+    enabled: enabled ?? this.enabled,
+    style: style ?? this.style,
+    duration: duration ?? this.duration,
+    curve: curve ?? this.curve,
+    color: color ?? this.color,
+    thickness: thickness ?? this.thickness,
+  );
 }
 
 /// Paints a dimmed preview with a transparent scan opening and a frame.
@@ -154,7 +151,14 @@ class _ScannerOverlayState extends State<ScannerOverlay>
   void initState() {
     super.initState();
     _controller = AnimationController(
-        vsync: this, duration: widget.config.animation.duration);
+      vsync: this,
+      duration: widget.config.animation.duration,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
     _updateAnimation();
   }
 
@@ -182,19 +186,16 @@ class _ScannerOverlayState extends State<ScannerOverlay>
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-        animation: _controller,
-        builder: (context, child) => CustomPaint(
-          painter: ScannerOverlayPainter(
-            config: widget.config,
-            progress: CurvedAnimation(
-              parent: _controller,
-              curve: widget.config.animation.curve,
-            ).value,
-            customPathBuilder: widget.customPathBuilder,
-          ),
-          size: Size.infinite,
-        ),
-      );
+    animation: _controller,
+    builder: (context, child) => CustomPaint(
+      painter: ScannerOverlayPainter(
+        config: widget.config,
+        progress: widget.config.animation.curve.transform(_controller.value),
+        customPathBuilder: widget.customPathBuilder,
+      ),
+      size: Size.infinite,
+    ),
+  );
 
   @override
   void dispose() {
@@ -227,7 +228,7 @@ class ScannerOverlayPainter extends CustomPainter {
       ..addPath(opening, Offset.zero);
     canvas.drawPath(
       dimPath,
-      Paint()..color = config.backgroundColor.withOpacity(config.opacity),
+      Paint()..color = config.backgroundColor.withValues(alpha: config.opacity),
     );
 
     final borderPaint = Paint()
@@ -241,13 +242,21 @@ class ScannerOverlayPainter extends CustomPainter {
   }
 
   Rect _scanRect(Size size) {
-    final width = config.width.clamp(0.0, size.width);
-    final height = config.height.clamp(0.0, size.height);
+    var width = config.width.clamp(0.0, size.width);
+    var height = config.height.clamp(0.0, size.height);
+    if (config.shape == ScannerOverlayShape.square ||
+        config.shape == ScannerOverlayShape.circle) {
+      width = height = width < height ? width : height;
+    }
     final alignment = config.alignment.resolve(TextDirection.ltr);
     final dx = (size.width - width) / 2 * alignment.x;
     final dy = (size.height - height) / 2 * alignment.y;
-    return Rect.fromLTWH((size.width - width) / 2 + dx,
-        (size.height - height) / 2 + dy, width, height);
+    return Rect.fromLTWH(
+      (size.width - width) / 2 + dx,
+      (size.height - height) / 2 + dy,
+      width,
+      height,
+    );
   }
 
   Path _openingPath(Size size, Rect rect) {
@@ -257,13 +266,13 @@ class ScannerOverlayPainter extends CustomPainter {
     }
     return switch (config.shape) {
       ScannerOverlayShape.circle => Path()..addOval(rect),
-      ScannerOverlayShape.roundedRectangle => Path()
-        ..addRRect(RRect.fromRectAndRadius(
-            rect, Radius.circular(config.cornerRadius))),
+      ScannerOverlayShape.roundedRectangle =>
+        Path()..addRRect(
+          RRect.fromRectAndRadius(rect, Radius.circular(config.cornerRadius)),
+        ),
       ScannerOverlayShape.custom ||
       ScannerOverlayShape.rectangle ||
-      ScannerOverlayShape.square =>
-        Path()..addRect(rect),
+      ScannerOverlayShape.square => Path()..addRect(rect),
     };
   }
 
@@ -321,11 +330,11 @@ class ScannerOverlayPainter extends CustomPainter {
       case ScannerAnimationStyle.border:
       case ScannerAnimationStyle.success:
       case ScannerAnimationStyle.error:
-        paint.color = animation.color.withOpacity(0.4 + 0.6 * t);
+        paint.color = animation.color.withValues(alpha: 0.4 + 0.6 * t);
         canvas.drawPath(
-            _openingPath(rect.size, Offset.zero & rect.size)
-                .shift(rect.topLeft),
-            paint);
+          _openingPath(rect.size, Offset.zero & rect.size).shift(rect.topLeft),
+          paint,
+        );
       case ScannerAnimationStyle.none:
         break;
     }

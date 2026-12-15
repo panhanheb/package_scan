@@ -30,14 +30,14 @@ abstract interface class ScannerEngine {
 /// [ScannerEngine] implementation backed by `mobile_scanner`.
 class MobileScannerEngine implements ScannerEngine {
   MobileScannerEngine({ScannerConfig config = const ScannerConfig()})
-      : _controller = mobile.MobileScannerController(
-          autoStart: false,
-          facing: _toMobileFacing(config.initialFacing),
-          formats: config.formats.map(_toMobileFormat).toList(growable: false),
-          detectionSpeed: mobile.DetectionSpeed.normal,
-          detectionTimeoutMs: config.detectionTimeout.inMilliseconds,
-          initialZoom: config.initialZoom,
-        ) {
+    : _controller = mobile.MobileScannerController(
+        autoStart: false,
+        facing: _toMobileFacing(config.initialFacing),
+        formats: config.formats.map(_toMobileFormat).toList(growable: false),
+        detectionSpeed: mobile.DetectionSpeed.normal,
+        detectionTimeoutMs: config.detectionTimeout.inMilliseconds,
+        initialZoom: config.initialZoom,
+      ) {
     _controller.addListener(_syncState);
     _captureSubscription = _controller.barcodes.listen(
       (capture) => _captures.add(_mapCapture(capture)),
@@ -118,8 +118,8 @@ class MobileScannerEngine implements ScannerEngine {
       permission: denied
           ? ScannerPermissionStatus.denied
           : value.hasCameraPermission
-              ? ScannerPermissionStatus.granted
-              : ScannerPermissionStatus.unknown,
+          ? ScannerPermissionStatus.granted
+          : ScannerPermissionStatus.unknown,
       torchAvailable: value.torchState != mobile.TorchState.unavailable,
       torchEnabled: value.torchState == mobile.TorchState.on,
       cameraFacing: switch (value.cameraDirection) {
@@ -132,6 +132,9 @@ class MobileScannerEngine implements ScannerEngine {
       isInitialized: value.isInitialized,
       isRunning: value.isRunning,
       isStarting: value.isStarting,
+      supportsZoom: _supportsNativeCameraFeatures,
+      supportsImageAnalysis: _supportsNativeCameraFeatures,
+      supportsScanWindow: !kIsWeb,
       error: exception == null
           ? null
           : ScannerError(
@@ -153,7 +156,11 @@ class MobileScannerEngine implements ScannerEngine {
         ScannerEngineBarcode(
           value: value,
           format: scannerFormatFromName(barcode.format.name),
-          rawBytes: barcode.rawDecodedBytes?.bytes,
+          rawBytes: switch (barcode.rawDecodedBytes) {
+            mobile.DecodedBarcodeBytes(:final bytes) => bytes,
+            mobile.DecodedVisionBarcodeBytes(:final bytes) => bytes,
+            _ => null,
+          },
           corners: List<Offset>.unmodifiable(barcode.corners),
         ),
       );
@@ -162,20 +169,25 @@ class MobileScannerEngine implements ScannerEngine {
   }
 
   static ScannerError _mapException(Object error) => ScannerError(
-        code: error is mobile.MobileScannerException
-            ? error.errorCode.name
-            : 'engine_error',
-        message: 'Scanner engine error.',
-        cause: error,
-      );
+    code: error is mobile.MobileScannerException
+        ? error.errorCode.name
+        : 'engine_error',
+    message: 'Scanner engine error.',
+    cause: error,
+  );
+
+  static bool get _supportsNativeCameraFeatures =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.macOS);
 
   static mobile.CameraFacing _toMobileFacing(ScannerCameraFacing facing) =>
       switch (facing) {
         ScannerCameraFacing.front => mobile.CameraFacing.front,
         ScannerCameraFacing.external => mobile.CameraFacing.external,
         ScannerCameraFacing.back ||
-        ScannerCameraFacing.unknown =>
-          mobile.CameraFacing.back,
+        ScannerCameraFacing.unknown => mobile.CameraFacing.back,
       };
 
   static mobile.BarcodeFormat _toMobileFormat(ScannerBarcodeFormat format) =>
@@ -209,7 +221,7 @@ class MobileScannerEngine implements ScannerEngine {
     _disposed = true;
     _controller.removeListener(_syncState);
     await _captureSubscription.cancel();
-    await _captures.close();
+    unawaited(_captures.close());
     await _controller.dispose();
     _state.dispose();
   }

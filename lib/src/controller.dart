@@ -20,15 +20,16 @@ class FlexibleScannerController with WidgetsBindingObserver {
     this.ownsEngine = true,
   }) : engine = engine ?? MobileScannerEngine(config: config) {
     _state = ValueNotifier<ScannerState>(ScannerState.idle);
-    _snapshot =
-        ValueNotifier<ScannerSnapshot>(this.engine.state.value.toSnapshot());
+    _snapshot = ValueNotifier<ScannerSnapshot>(
+      this.engine.state.value.toSnapshot(),
+    );
     _engineListener = _handleEngineState;
     this.engine.state.addListener(_engineListener);
     _captureSubscription = this.engine.captures.listen(
-          (capture) => unawaited(_processCapture(capture)),
-          onError: (Object error, StackTrace stackTrace) =>
-              _handleEngineError(error),
-        );
+      (capture) => unawaited(_processCapture(capture)),
+      onError: (Object error, StackTrace stackTrace) =>
+          _handleEngineError(error),
+    );
   }
 
   final ScannerConfig config;
@@ -52,6 +53,7 @@ class FlexibleScannerController with WidgetsBindingObserver {
   bool _disposing = false;
   bool _disposed = false;
   DateTime? _lastAcceptedCapture;
+  Future<void>? _disposeFuture;
 
   /// Observable high-level state.
   ValueListenable<ScannerState> get state => _state;
@@ -70,60 +72,60 @@ class FlexibleScannerController with WidgetsBindingObserver {
 
   /// Initialize the engine. This does not start the camera.
   Future<void> initialize() => _enqueue<void>(() async {
-        await _initializeCore();
-      });
+    await _initializeCore();
+  });
 
   /// Start live camera scanning, requesting camera permission as needed.
   Future<void> start() => _enqueue<void>(() async {
-        await _initializeCore();
-        if (_singleResultAccepted && config.mode == ScannerMode.single) return;
-        _manualPause = false;
-        _snapshot.value = _snapshot.value.copyWith(clearError: true);
-        final permissionHandler = config.permissionHandler;
-        if (permissionHandler != null) {
-          final status = await permissionHandler.requestCameraPermission();
-          if (status != ScannerPermissionStatus.granted) {
-            _snapshot.value = _snapshot.value.copyWith(permission: status);
-            _state.value = status == ScannerPermissionStatus.denied
-                ? ScannerState.permissionDenied
-                : ScannerState.idle;
-            return;
-          }
-        }
-        _state.value = ScannerState.initializing;
-        try {
-          await engine.start();
-          _syncStateFromEngine();
-        } catch (error, stackTrace) {
-          _handleEngineError(error);
-          Error.throwWithStackTrace(error, stackTrace);
-        }
-      });
+    await _initializeCore();
+    if (_singleResultAccepted && config.mode == ScannerMode.single) return;
+    _manualPause = false;
+    _snapshot.value = _snapshot.value.copyWith(clearError: true);
+    final permissionHandler = config.permissionHandler;
+    if (permissionHandler != null) {
+      final status = await permissionHandler.requestCameraPermission();
+      if (status != ScannerPermissionStatus.granted) {
+        _snapshot.value = _snapshot.value.copyWith(permission: status);
+        _state.value = status == ScannerPermissionStatus.denied
+            ? ScannerState.permissionDenied
+            : ScannerState.idle;
+        return;
+      }
+    }
+    _state.value = ScannerState.initializing;
+    try {
+      await engine.start();
+      _syncStateFromEngine();
+    } catch (error, stackTrace) {
+      _handleEngineError(error);
+      Error.throwWithStackTrace(error, stackTrace);
+    }
+  });
 
   /// Stop the camera and release the active camera session.
   Future<void> stop() => _enqueue<void>(() async {
-        _manualPause = false;
-        _resumeAfterLifecycle = false;
-        await engine.stop();
-        if (!_disposed) _state.value = ScannerState.stopped;
-      });
+    _manualPause = false;
+    _resumeAfterLifecycle = false;
+    await engine.stop();
+    if (!_disposed) _state.value = ScannerState.stopped;
+  });
 
   /// Pause frame delivery while retaining the camera session.
   Future<void> pause() => _enqueue<void>(() async {
-        _manualPause = true;
-        _resumeAfterLifecycle = false;
-        await engine.pause();
-        if (!_disposed) _state.value = ScannerState.paused;
-      });
+    _manualPause = true;
+    _resumeAfterLifecycle = false;
+    await engine.pause();
+    if (!_disposed) _state.value = ScannerState.paused;
+  });
 
   /// Resume after [pause] or an application lifecycle pause.
   Future<void> resume() => _enqueue<void>(() async {
-        _manualPause = false;
-        _resumeAfterLifecycle = false;
-        await _initializeCore();
-        await engine.resume();
-        _syncStateFromEngine();
-      });
+    _manualPause = false;
+    _resumeAfterLifecycle = false;
+    await _initializeCore();
+    await engine.resume();
+    _syncStateFromEngine();
+  });
 
   Future<void> toggleTorch() => _enqueue<void>(() => engine.toggleTorch());
 
@@ -132,7 +134,7 @@ class FlexibleScannerController with WidgetsBindingObserver {
   /// Set normalized zoom in the range 0–1. Engine support varies by platform.
   Future<void> setZoom(double zoom) {
     if (!zoom.isFinite) throw ArgumentError.value(zoom, 'zoom');
-    return _enqueue<void>(() => engine.setZoom(zoom.clamp(0, 1)));
+    return _enqueue<void>(() => engine.setZoom(zoom.clamp(0, 1).toDouble()));
   }
 
   Future<void> resetZoom() => _enqueue<void>(() => engine.resetZoom());
@@ -143,7 +145,7 @@ class FlexibleScannerController with WidgetsBindingObserver {
     try {
       final capture = await engine.scanImage(path);
       if (capture == null) return const <ScannerResult>[];
-      return _processCapture(capture, ignoreCooldown: true);
+      return await _processCapture(capture, ignoreCooldown: true);
     } catch (error) {
       _handleEngineError(error);
       rethrow;
@@ -157,7 +159,9 @@ class FlexibleScannerController with WidgetsBindingObserver {
     final result = await _processCapture(
       ScannerEngineCapture(<ScannerEngineBarcode>[
         ScannerEngineBarcode(
-            value: trimmed, format: ScannerBarcodeFormat.unknown),
+          value: trimmed,
+          format: ScannerBarcodeFormat.unknown,
+        ),
       ]),
       ignoreCooldown: true,
     );
@@ -166,19 +170,21 @@ class FlexibleScannerController with WidgetsBindingObserver {
 
   /// Clear duplicate state and allow a new single result to be accepted.
   Future<void> reset() => _enqueue<void>(() async {
-        _recentCodes.clear();
-        _lastAcceptedCapture = null;
-        _singleResultAccepted = false;
-        _snapshot.value = _snapshot.value.copyWith(clearError: true);
-        if (_state.value == ScannerState.error ||
-            _state.value == ScannerState.permissionDenied ||
-            _state.value == ScannerState.stopped) {
-          _state.value = ScannerState.idle;
-        }
-        if (config.autoStart) {
-          await _startCore();
-        }
-      });
+    _recentCodes.clear();
+    _processingCodes.clear();
+    _lastAcceptedCapture = null;
+    _singleResultAccepted = false;
+    _manualPause = false;
+    _snapshot.value = _snapshot.value.copyWith(clearError: true);
+    if (_state.value == ScannerState.error ||
+        _state.value == ScannerState.permissionDenied ||
+        _state.value == ScannerState.stopped) {
+      _state.value = ScannerState.idle;
+    }
+    if (config.autoStart) {
+      await _startCore();
+    }
+  });
 
   Future<void> _initializeCore() async {
     _ensureUsable();
@@ -221,7 +227,9 @@ class FlexibleScannerController with WidgetsBindingObserver {
     ScannerEngineCapture capture, {
     bool ignoreCooldown = false,
   }) async {
-    if (_disposed || capture.barcodes.isEmpty) return const <ScannerResult>[];
+    if (_disposed || _disposing || capture.barcodes.isEmpty) {
+      return const <ScannerResult>[];
+    }
     if (_singleResultAccepted && config.mode == ScannerMode.single) {
       return const <ScannerResult>[];
     }
@@ -266,11 +274,17 @@ class FlexibleScannerController with WidgetsBindingObserver {
           result = result.copyWith(isValid: false);
           _handleEngineError(
             ScannerError(
-                code: 'validation_error',
-                message: 'Result validation failed.',
-                cause: error),
+              code: 'validation_error',
+              message: 'Result validation failed.',
+              cause: error,
+            ),
           );
         }
+      }
+
+      if (_disposed || _disposing) {
+        _processingCodes.remove(key);
+        return List<ScannerResult>.unmodifiable(accepted);
       }
 
       _processingCodes.remove(key);
@@ -300,7 +314,8 @@ class FlexibleScannerController with WidgetsBindingObserver {
     final onScan = feedback.onScan;
     if (onScan != null) {
       unawaited(
-          Future<void>.sync(() => onScan(result)).catchError((Object _) {}));
+        Future<void>.sync(() => onScan(result)).catchError((Object _) {}),
+      );
     }
   }
 
@@ -335,7 +350,8 @@ class FlexibleScannerController with WidgetsBindingObserver {
         : ScannerError(
             code: 'engine_error',
             message: 'Scanner engine error.',
-            cause: error);
+            cause: error,
+          );
     _snapshot.value = _snapshot.value.copyWith(
       error: scannerError,
       permission: scannerError.code.toLowerCase().contains('permission')
@@ -357,36 +373,41 @@ class FlexibleScannerController with WidgetsBindingObserver {
       case AppLifecycleState.detached:
         if (_state.value == ScannerState.scanning) {
           _resumeAfterLifecycle = true;
-          unawaited(_enqueue<void>(() async {
-            if (_resumeAfterLifecycle) {
-              await engine.pause();
-              if (!_disposed) _state.value = ScannerState.paused;
-            }
-          }).catchError((Object _) {}));
+          unawaited(
+            _enqueue<void>(() async {
+              if (_resumeAfterLifecycle) {
+                await engine.pause();
+                if (!_disposed) _state.value = ScannerState.paused;
+              }
+            }).catchError((Object _) {}),
+          );
         }
         break;
       case AppLifecycleState.resumed:
         if (_resumeAfterLifecycle && !_manualPause) {
           _resumeAfterLifecycle = false;
-          unawaited(_enqueue<void>(() async {
-            if (!_manualPause) {
-              await engine.resume();
-              _syncStateFromEngine();
-            }
-          }).catchError((Object _) {}));
+          unawaited(
+            _enqueue<void>(() async {
+              if (!_manualPause) {
+                await engine.resume();
+                _syncStateFromEngine();
+              }
+            }).catchError((Object _) {}),
+          );
         }
         break;
     }
   }
 
   Future<T> _enqueue<T>(Future<T> Function() operation) {
-    _ensureUsable();
     final next = _operations.then<T>((_) async {
       _ensureUsable();
       return operation();
     });
-    _operations =
-        next.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    _operations = next.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace __) {},
+    );
     return next;
   }
 
@@ -396,8 +417,10 @@ class FlexibleScannerController with WidgetsBindingObserver {
   }
 
   /// Release subscriptions and the owned engine. Safe to call more than once.
-  Future<void> dispose() async {
-    if (_disposed || _disposing) return;
+  Future<void> dispose() => _disposeFuture ??= _disposeCore();
+
+  Future<void> _disposeCore() async {
+    if (_disposed) return;
     _disposing = true;
     if (_observingLifecycle) {
       WidgetsBinding.instance.removeObserver(this);
@@ -406,7 +429,7 @@ class FlexibleScannerController with WidgetsBindingObserver {
     await _operations;
     await _captureSubscription.cancel();
     engine.state.removeListener(_engineListener);
-    await _results.close();
+    unawaited(_results.close());
     if (ownsEngine) await engine.dispose();
     _disposed = true;
     _state.value = ScannerState.disposed;
@@ -417,13 +440,16 @@ class FlexibleScannerController with WidgetsBindingObserver {
 
 extension on ScannerEngineState {
   ScannerSnapshot toSnapshot() => ScannerSnapshot(
-        permission: permission,
-        torchAvailable: torchAvailable,
-        torchEnabled: torchEnabled,
-        cameraFacing: cameraFacing,
-        zoom: zoom,
-        isInitialized: isInitialized,
-        isRunning: isRunning,
-        error: error,
-      );
+    permission: permission,
+    torchAvailable: torchAvailable,
+    torchEnabled: torchEnabled,
+    cameraFacing: cameraFacing,
+    zoom: zoom,
+    isInitialized: isInitialized,
+    isRunning: isRunning,
+    supportsZoom: supportsZoom,
+    supportsImageAnalysis: supportsImageAnalysis,
+    supportsScanWindow: supportsScanWindow,
+    error: error,
+  );
 }

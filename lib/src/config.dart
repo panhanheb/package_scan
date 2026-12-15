@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'models.dart';
 import 'overlay.dart';
@@ -25,12 +25,11 @@ class ScannerFeedbackConfig {
     bool? vibrate,
     FutureOr<void> Function()? playSound,
     FutureOr<void> Function(ScannerResult result)? onScan,
-  }) =>
-      ScannerFeedbackConfig(
-        vibrate: vibrate ?? this.vibrate,
-        playSound: playSound ?? this.playSound,
-        onScan: onScan ?? this.onScan,
-      );
+  }) => ScannerFeedbackConfig(
+    vibrate: vibrate ?? this.vibrate,
+    playSound: playSound ?? this.playSound,
+    onScan: onScan ?? this.onScan,
+  );
 }
 
 /// Scanner behavior and detection options.
@@ -55,11 +54,7 @@ class ScannerConfig {
     this.imagePicker,
     this.autoCloseOnResult = false,
     this.resultPresentation = ScannerResultPresentation.overlay,
-    this.resultPresentation = ScannerResultPresentation.overlay,
-  })  : assert(detectionTimeout >= Duration.zero),
-        assert(scanCooldown >= Duration.zero),
-        assert(duplicateWindow >= Duration.zero),
-        assert(initialZoom >= 0 && initialZoom <= 1);
+  }) : assert(initialZoom >= 0 && initialZoom <= 1);
 
   final ScannerMode mode;
   final List<ScannerBarcodeFormat> formats;
@@ -85,7 +80,6 @@ class ScannerConfig {
   final Future<String?> Function()? imagePicker;
   final bool autoCloseOnResult;
   final ScannerResultPresentation resultPresentation;
-  final ScannerResultPresentation resultPresentation;
 
   ScannerConfig copyWith({
     ScannerMode? mode,
@@ -106,30 +100,27 @@ class ScannerConfig {
     Future<String?> Function()? imagePicker,
     bool? autoCloseOnResult,
     ScannerResultPresentation? resultPresentation,
-    ScannerResultPresentation? resultPresentation,
-  }) =>
-      ScannerConfig(
-        mode: mode ?? this.mode,
-        formats: List.unmodifiable(formats ?? this.formats),
-        detectionTimeout: detectionTimeout ?? this.detectionTimeout,
-        scanCooldown: scanCooldown ?? this.scanCooldown,
-        duplicateWindow: duplicateWindow ?? this.duplicateWindow,
-        preventDuplicates: preventDuplicates ?? this.preventDuplicates,
-        detectMultipleBarcodes:
-            detectMultipleBarcodes ?? this.detectMultipleBarcodes,
-        autoStart: autoStart ?? this.autoStart,
-        initialFacing: initialFacing ?? this.initialFacing,
-        initialZoom: initialZoom ?? this.initialZoom,
-        scanWindow: scanWindow ?? this.scanWindow,
-        overlay: overlay ?? this.overlay,
-        feedback: feedback ?? this.feedback,
-        validator: validator ?? this.validator,
-        permissionHandler: permissionHandler ?? this.permissionHandler,
-        imagePicker: imagePicker ?? this.imagePicker,
-        autoCloseOnResult: autoCloseOnResult ?? this.autoCloseOnResult,
-        resultPresentation: resultPresentation ?? this.resultPresentation,
-        resultPresentation: resultPresentation ?? this.resultPresentation,
-      );
+  }) => ScannerConfig(
+    mode: mode ?? this.mode,
+    formats: List.unmodifiable(formats ?? this.formats),
+    detectionTimeout: detectionTimeout ?? this.detectionTimeout,
+    scanCooldown: scanCooldown ?? this.scanCooldown,
+    duplicateWindow: duplicateWindow ?? this.duplicateWindow,
+    preventDuplicates: preventDuplicates ?? this.preventDuplicates,
+    detectMultipleBarcodes:
+        detectMultipleBarcodes ?? this.detectMultipleBarcodes,
+    autoStart: autoStart ?? this.autoStart,
+    initialFacing: initialFacing ?? this.initialFacing,
+    initialZoom: initialZoom ?? this.initialZoom,
+    scanWindow: scanWindow ?? this.scanWindow,
+    overlay: overlay ?? this.overlay,
+    feedback: feedback ?? this.feedback,
+    validator: validator ?? this.validator,
+    permissionHandler: permissionHandler ?? this.permissionHandler,
+    imagePicker: imagePicker ?? this.imagePicker,
+    autoCloseOnResult: autoCloseOnResult ?? this.autoCloseOnResult,
+    resultPresentation: resultPresentation ?? this.resultPresentation,
+  );
 }
 
 /// Default color and shape styling for scanner-owned widgets.
@@ -161,17 +152,16 @@ class ScannerThemeData {
     TextStyle? textStyle,
     double? iconSize,
     double? controlSize,
-  }) =>
-      ScannerThemeData(
-        primaryColor: primaryColor ?? this.primaryColor,
-        accentColor: accentColor ?? this.accentColor,
-        overlayColor: overlayColor ?? this.overlayColor,
-        controlBackgroundColor:
-            controlBackgroundColor ?? this.controlBackgroundColor,
-        textStyle: textStyle ?? this.textStyle,
-        iconSize: iconSize ?? this.iconSize,
-        controlSize: controlSize ?? this.controlSize,
-      );
+  }) => ScannerThemeData(
+    primaryColor: primaryColor ?? this.primaryColor,
+    accentColor: accentColor ?? this.accentColor,
+    overlayColor: overlayColor ?? this.overlayColor,
+    controlBackgroundColor:
+        controlBackgroundColor ?? this.controlBackgroundColor,
+    textStyle: textStyle ?? this.textStyle,
+    iconSize: iconSize ?? this.iconSize,
+    controlSize: controlSize ?? this.controlSize,
+  );
 }
 
 /// All default user-facing scanner strings.
