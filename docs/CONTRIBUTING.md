@@ -7,6 +7,7 @@
 3. Add or update unit/widget tests for public behavior and a matching example when changing customization.
 4. Update platform limitations and API documentation when behavior changes.
 5. Run formatting, analysis, both test suites, the example web build, and the publishing dry run.
+6. For a release, follow [the publishing workflow](PUBLISHING.md).
 
 ## Code expectations
 

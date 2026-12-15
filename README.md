@@ -97,7 +97,7 @@ flutter test
 flutter build web --release
 ```
 
-See [architecture](docs/ARCHITECTURE.md), [API reference](docs/API_REFERENCE.md), and [testing](docs/TESTING.md). Physical camera checks must be done on supported devices; automated tests use a mock engine.
+See [architecture](docs/ARCHITECTURE.md), [API reference](docs/API_REFERENCE.md), [testing](docs/TESTING.md), and [publishing](docs/PUBLISHING.md). Physical camera checks must be done on supported devices; automated tests use a mock engine.
 
 ## Privacy
 
