@@ -50,6 +50,8 @@ class ScanPage extends StatelessWidget {
 
 `FlexibleScanner` creates and disposes its own controller. For an embedded camera view, use `FlexibleScannerView`. For custom UI, create a `FlexibleScannerController`, mount `controller.engine.buildCameraView()`, and call `start()` after the camera widget is attached.
 
+See the [example](example/) app for runnable integrations.
+
 ## Custom UI
 
 Replace selected pieces using `ScannerBuilders`:
