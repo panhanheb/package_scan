@@ -116,6 +116,7 @@ class _ScannerDemoPageState extends State<ScannerDemoPage> {
   double _borderWidth = 3;
   double _frameWidth = 280;
   Color _frameColor = Colors.white;
+  ScannerOverlayShape _shape = ScannerOverlayShape.roundedRectangle;
   bool _animationEnabled = false;
   bool _buttonsVisible = true;
   String _instruction = 'Align a code within the frame';
@@ -235,20 +236,31 @@ class _ScannerDemoPageState extends State<ScannerDemoPage> {
     }
     if (widget.kind == DemoKind.themePlayground) {
       return ScannerBuilders(
-        overlayBuilder: (context, constraints, state) => ScannerOverlay(
-          config: _config.overlay.copyWith(
-            width: _frameWidth,
-            borderWidth: _borderWidth,
-            borderColor: _frameColor,
-            opacity: _opacity,
-            animation: _config.overlay.animation.copyWith(
-              enabled: _animationEnabled,
+        overlayBuilder: (context, constraints, state) => Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            ScannerOverlay(
+              config: _config.overlay.copyWith(
+                width: _frameWidth,
+                borderWidth: _borderWidth,
+                borderColor: _frameColor,
+                opacity: _opacity,
+                shape: _shape,
+                animation: _config.overlay.animation.copyWith(
+                  enabled: _animationEnabled,
+                ),
+              ),
             ),
-          ),
+            Positioned(
+              left: 12,
+              right: 12,
+              top: 12,
+              child: _playgroundControls(),
+            ),
+          ],
         ),
         instructionBuilder: (context, controller, state) =>
             Text(_instruction, style: const TextStyle(color: Colors.white)),
-        controlsBuilder: (context, controller, state) => _playgroundControls(),
         flashlight: ScannerControlStyle(visible: _buttonsVisible),
         cameraSwitch: ScannerControlStyle(visible: _buttonsVisible),
         gallery: ScannerControlStyle(visible: _buttonsVisible),
@@ -325,6 +337,23 @@ class _ScannerDemoPageState extends State<ScannerDemoPage> {
                       ),
                     )
                     .toList(),
+          ),
+          DropdownButton<ScannerOverlayShape>(
+            value: _shape,
+            dropdownColor: Colors.black87,
+            style: const TextStyle(color: Colors.white),
+            items: ScannerOverlayShape.values
+                .where((shape) => shape != ScannerOverlayShape.custom)
+                .map(
+                  (shape) => DropdownMenuItem<ScannerOverlayShape>(
+                    value: shape,
+                    child: Text(shape.name),
+                  ),
+                )
+                .toList(),
+            onChanged: (shape) {
+              if (shape != null) setState(() => _shape = shape);
+            },
           ),
           TextField(
             decoration: const InputDecoration(

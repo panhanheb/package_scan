@@ -7,7 +7,17 @@ void main() {
     await tester.pumpWidget(const FlexibleScannerExampleApp());
 
     expect(find.text('Default scanner'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Headless integration'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Headless integration'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Theme playground'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Theme playground'), findsOneWidget);
   });
 }
