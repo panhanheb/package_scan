@@ -16,3 +16,4 @@ This repository contains the `mobileapp_scanner` Flutter package and its example
 Run `dart format lib test example/lib example/test`, `flutter analyze`, `flutter test`, then analyze and test from `example/`. Run `flutter build web --release` and `dart pub publish --dry-run` for release preparation. Camera behavior still requires physical-device checks listed in `docs/TESTING.md`.
 
 Do not publish a package or create a release from this repository without explicit approval.
+
