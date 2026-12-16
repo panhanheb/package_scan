@@ -30,7 +30,10 @@ enum DemoKind {
     'Shows async result validation and app callbacks.',
   ),
   pos('POS product scanner', 'Product lookup style result presentation.'),
-  customOverlay('Custom overlay', 'Custom painter overlay and laser animation.'),
+  customOverlay(
+    'Custom overlay',
+    'Custom painter overlay and laser animation.',
+  ),
   customClipPath(
     'Custom ClipPath',
     'A custom ClipPath cutout around the preview.',
@@ -104,8 +107,9 @@ class _ScannerDemoPageState extends State<ScannerDemoPage> {
   ];
 
   late final ScannerConfig _config = _makeConfig(widget.kind);
-  late final FlexibleScannerController _controller =
-      FlexibleScannerController(config: _config);
+  late final FlexibleScannerController _controller = FlexibleScannerController(
+    config: _config,
+  );
   late final StreamSubscription<ScannerResult> _results;
   double _opacity = 0.62;
   double _borderWidth = 3;
@@ -178,7 +182,8 @@ class _ScannerDemoPageState extends State<ScannerDemoPage> {
       ),
     ),
     DemoKind.headless => ScannerBuilders(
-      layoutBuilder: (_, controller, state) => _headlessLayout(controller, state),
+      layoutBuilder: (_, controller, state) =>
+          _headlessLayout(controller, state),
     ),
     DemoKind.themePlayground => ScannerBuilders(
       layoutBuilder: (_, controller, state) =>
