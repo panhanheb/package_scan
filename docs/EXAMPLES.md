@@ -8,19 +8,34 @@ flutter pub get
 flutter run
 ```
 
-The example menu contains:
+## Layout
 
-1. **Default scanner** — full-screen scanner with standard controls.
-2. **Minimal scanner** — camera-only view with package overlay and controls hidden.
-3. **QR code scanner** — filters to QR codes.
-4. **Barcode scanner** — selects common retail barcode formats.
-5. **Delivery tracking** — validates results asynchronously before treating them as valid.
-6. **POS product scanner** — shows a result bottom sheet and retail formats.
-7. **Custom overlay** — circular painter overlay with a laser animation.
-8. **Custom ClipPath** — replaces the overlay with a cutout clipper.
-9. **Headless integration** — builds the camera, frame, and instruction UI using the engine directly.
+`example/lib/main.dart` is deliberately short: it starts the app and owns the theme mode. The demos live in `example/lib/src/`:
+
+| File | Contents |
+| --- | --- |
+| `theme.dart` | The shared seed colour and the light and dark `ThemeData`. |
+| `catalog.dart` | The `ScannerDemo` enum: one entry per demo, each building its own `ScannerConfig`, `ScannerOverlayConfig`, and `ScannerMotionConfig`. |
+| `home_page.dart` | The demo list and the light/dark switch. |
+| `demo_page.dart` | Runs one demo with the packaged UI, plus the headless layout and the mode-transition control. |
+| `playground_page.dart` | The interactive animation playground. |
+
+The app toggles between light and dark from the home page app bar. Scanner surfaces stay dark, because a camera preview reads better against a dark chrome in both themes.
+
+## Demos
+
+1. **Premium animated scanner** — gradient sweep, gradient border, frame glow, live detection boxes, success burst, and tap to focus together.
+2. **Classic laser** — a bouncing laser line with a glow and a fading trail.
+3. **Gradient sweep** — a translucent band sweeping the window in one direction.
+4. **Pulsing corners** — corner marks that grow and glow in place.
+5. **Detection boxes** — animated outlines around every code the camera can see, including codes suppressed as duplicates.
+6. **Tap to focus** — the focus reticle animation, forwarded to the camera on Android and iOS.
+7. **Animated result sheet** — validated results presented through `showScannerResultSheet`.
+8. **Mode transitions** — a segmented control that morphs the frame between QR, barcode, document, and round shapes while the camera keeps running.
+9. **Continuous scanning** — continues after results and suppresses repeated codes for a configured window.
 10. **Scan from gallery** — injects `image_picker`; the control appears only where image analysis is supported.
-11. **Continuous scanner** — continues after results and suppresses repeated codes for a configured window.
-12. **Theme playground** — changes overlay opacity, shape, size, border, colors, animation, controls, and instruction text while active.
+11. **Headless integration** — builds the camera, focus reticle, detection boxes, torch button, and instruction UI from the engine and controller directly, with no packaged layout.
+12. **Reduced motion** — the same scanner with `ScannerMotionConfig.none` and `reducedMotion: true`, for checking the accessibility path.
+13. **Animation playground** — changes the animation style, direction, frame shape, border style, detection box style, speed, glow, dimensions, dim opacity, and accent colour while the camera runs, and can switch all motion off.
 
-Delivery and POS examples are integration patterns only. They do not call a delivery API, product database, or payment service.
+The demos are integration patterns only. They do not call a delivery API, product database, or payment service, and no demo logs, stores, or opens a scanned value.

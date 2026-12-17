@@ -1,6 +1,7 @@
 /// A customizable QR code and barcode scanner for Flutter.
 library;
 
+export 'src/animation.dart';
 export 'src/config.dart';
 export 'src/controller.dart';
 export 'src/engine.dart';

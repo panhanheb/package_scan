@@ -25,8 +25,14 @@ class FlexibleScannerController with WidgetsBindingObserver {
     );
     _engineListener = _handleEngineState;
     this.engine.state.addListener(_engineListener);
+    _detections = ValueNotifier<ScannerDetectionFrame>(
+      ScannerDetectionFrame.empty,
+    );
     _captureSubscription = this.engine.captures.listen(
-      (capture) => unawaited(_processCapture(capture)),
+      (capture) {
+        _publishDetections(capture);
+        unawaited(_processCapture(capture));
+      },
       onError: (Object error, StackTrace stackTrace) =>
           _handleEngineError(error),
     );
@@ -38,6 +44,7 @@ class FlexibleScannerController with WidgetsBindingObserver {
 
   late final ValueNotifier<ScannerState> _state;
   late final ValueNotifier<ScannerSnapshot> _snapshot;
+  late final ValueNotifier<ScannerDetectionFrame> _detections;
   late final VoidCallback _engineListener;
   late final StreamSubscription<ScannerEngineCapture> _captureSubscription;
   final StreamController<ScannerResult> _results =
@@ -61,6 +68,13 @@ class FlexibleScannerController with WidgetsBindingObserver {
 
   /// Observable permission, camera, torch, zoom, and error state.
   ValueListenable<ScannerSnapshot> get snapshot => _snapshot;
+
+  /// Observable outlines of every barcode seen in the most recent frame,
+  /// including ones suppressed as duplicates, so an overlay can track codes
+  /// that are visible but not accepted. Carries geometry and format only.
+  ///
+  /// Cleared by [reset] and whenever the camera stops.
+  ValueListenable<ScannerDetectionFrame> get detections => _detections;
 
   /// Stream of validated and invalid results. Values are not stored by this
   /// package after emission except temporarily for duplicate suppression.
@@ -98,6 +112,7 @@ class FlexibleScannerController with WidgetsBindingObserver {
     _manualPause = false;
     _resumeAfterLifecycle = false;
     await engine.stop();
+    _clearDetections();
     if (!_disposed) _state.value = ScannerState.stopped;
   });
 
@@ -129,6 +144,31 @@ class FlexibleScannerController with WidgetsBindingObserver {
   }
 
   Future<void> resetZoom() => _enqueue<void>(() => engine.resetZoom());
+
+  /// Whether the engine can move the camera focus point on this platform.
+  bool get supportsFocusPoint =>
+      engine is ScannerFocusCapableEngine && _snapshot.value.supportsFocusPoint;
+
+  /// Move the camera focus to [position], in normalized preview coordinates
+  /// between `Offset.zero` and `Offset(1, 1)`.
+  ///
+  /// Resolves without doing anything when the engine or platform has no focus
+  /// point, so a tap-to-focus gesture can call it unconditionally.
+  Future<void> setFocusPoint(Offset position) {
+    if (!position.dx.isFinite || !position.dy.isFinite) {
+      throw ArgumentError.value(position, 'position');
+    }
+    final focusEngine = engine;
+    if (focusEngine is! ScannerFocusCapableEngine) {
+      return Future<void>.value();
+    }
+    final target = focusEngine as ScannerFocusCapableEngine;
+    return _enqueue<void>(
+      () => target.setFocusPoint(
+        Offset(position.dx.clamp(0, 1), position.dy.clamp(0, 1)),
+      ),
+    );
+  }
 
   /// Analyze an image at [path]. Gallery file picking is supplied by the app.
   Future<List<ScannerResult>> scanImage(String path) async {
@@ -167,6 +207,7 @@ class FlexibleScannerController with WidgetsBindingObserver {
     _processingCodes.clear();
     _lastAcceptedCapture = null;
     _singleResultAccepted = false;
+    _clearDetections();
     _manualPause = false;
     _snapshot.value = _snapshot.value.copyWith(clearError: true);
     if (_state.value == ScannerState.error ||
@@ -298,6 +339,27 @@ class FlexibleScannerController with WidgetsBindingObserver {
       }
     }
     return List<ScannerResult>.unmodifiable(accepted);
+  }
+
+  void _publishDetections(ScannerEngineCapture capture) {
+    if (_disposed || _disposing) return;
+    _detections.value = ScannerDetectionFrame(
+      detections: List<ScannerDetection>.unmodifiable(<ScannerDetection>[
+        for (final barcode in capture.barcodes)
+          if (barcode.corners.isNotEmpty)
+            ScannerDetection(format: barcode.format, corners: barcode.corners),
+      ]),
+      imageSize: capture.imageSize,
+      sequence: _detections.value.sequence + 1,
+    );
+  }
+
+  void _clearDetections() {
+    if (_disposed || _disposing) return;
+    if (_detections.value.isEmpty) return;
+    _detections.value = ScannerDetectionFrame(
+      sequence: _detections.value.sequence + 1,
+    );
   }
 
   void _runFeedback(ScannerResult result) {
@@ -432,6 +494,7 @@ class FlexibleScannerController with WidgetsBindingObserver {
     _state.value = ScannerState.disposed;
     _state.dispose();
     _snapshot.dispose();
+    _detections.dispose();
   }
 }
 

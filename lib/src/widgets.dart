@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'animation.dart';
 import 'config.dart';
 import 'controller.dart';
 import 'engine.dart';
@@ -45,6 +46,16 @@ typedef ScannerResultBuilder = Widget Function(
   BuildContext context,
   FlexibleScannerController controller,
   ScannerResult result,
+);
+typedef ScannerSuccessBuilder = Widget Function(
+  BuildContext context,
+  FlexibleScannerController controller,
+  ScannerResult result,
+);
+typedef ScannerDetectionBuilder = Widget Function(
+  BuildContext context,
+  FlexibleScannerController controller,
+  ScannerDetectionFrame frame,
 );
 typedef ScannerAnimationBuilder = Widget Function(
   BuildContext context,
@@ -124,6 +135,8 @@ class ScannerBuilders {
     this.resultBuilder,
     this.instructionBuilder,
     this.animationBuilder,
+    this.successBuilder,
+    this.detectionBuilder,
     this.flashlight = const ScannerControlStyle(),
     this.cameraSwitch = const ScannerControlStyle(),
     this.gallery = const ScannerControlStyle(),
@@ -150,6 +163,12 @@ class ScannerBuilders {
   final ScannerWidgetBuilder? instructionBuilder;
   final ScannerAnimationBuilder? animationBuilder;
 
+  /// Replaces the default success animation layer.
+  final ScannerSuccessBuilder? successBuilder;
+
+  /// Replaces the default live detection outline layer.
+  final ScannerDetectionBuilder? detectionBuilder;
+
   final ScannerControlStyle flashlight;
   final ScannerControlStyle cameraSwitch;
   final ScannerControlStyle gallery;
@@ -171,6 +190,8 @@ class FlexibleScanner extends StatelessWidget {
     this.showControls = true,
     this.safeArea = true,
     this.backgroundColor = Colors.black,
+    this.previewFit = BoxFit.cover,
+    this.reducedMotion,
     this.onClose,
     super.key,
   });
@@ -187,6 +208,12 @@ class FlexibleScanner extends StatelessWidget {
   final bool showControls;
   final bool safeArea;
   final Color backgroundColor;
+
+  /// How the camera preview fills the available space.
+  final BoxFit previewFit;
+
+  /// Override the platform reduced-motion setting. Null respects MediaQuery.
+  final bool? reducedMotion;
   final VoidCallback? onClose;
 
   @override
@@ -201,6 +228,8 @@ class FlexibleScanner extends StatelessWidget {
     showControls: showControls,
     safeArea: safeArea,
     backgroundColor: backgroundColor,
+    previewFit: previewFit,
+    reducedMotion: reducedMotion,
     onClose: onClose,
   );
 }
@@ -217,6 +246,8 @@ class _ScannerScreen extends StatefulWidget {
     required this.showControls,
     required this.safeArea,
     required this.backgroundColor,
+    required this.previewFit,
+    required this.reducedMotion,
     required this.onClose,
   });
 
@@ -230,6 +261,8 @@ class _ScannerScreen extends StatefulWidget {
   final bool showControls;
   final bool safeArea;
   final Color backgroundColor;
+  final BoxFit previewFit;
+  final bool? reducedMotion;
   final VoidCallback? onClose;
 
   @override
@@ -302,6 +335,8 @@ class _ScannerScreenState extends State<_ScannerScreen> {
         localization: widget.localization,
         safeArea: widget.safeArea,
         showControls: widget.showControls,
+        previewFit: widget.previewFit,
+        reducedMotion: widget.reducedMotion,
         onClose: widget.onClose ?? () => Navigator.maybePop(context),
       ),
     );
@@ -325,6 +360,8 @@ class FlexibleScannerView extends StatefulWidget {
     this.safeArea = true,
     this.showControls = true,
     this.showInstructions = true,
+    this.previewFit = BoxFit.cover,
+    this.reducedMotion,
     this.onClose,
     super.key,
   });
@@ -339,6 +376,13 @@ class FlexibleScannerView extends StatefulWidget {
   final bool safeArea;
   final bool showControls;
   final bool showInstructions;
+
+  /// How the camera preview fills the available space. Detection outlines are
+  /// mapped with the same fit.
+  final BoxFit previewFit;
+
+  /// Override the platform reduced-motion setting. Null respects MediaQuery.
+  final bool? reducedMotion;
   final VoidCallback? onClose;
 
   @override
@@ -350,6 +394,10 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
   late bool _ownsController;
   StreamSubscription<ScannerResult>? _resultSubscription;
   ScannerResult? _lastResult;
+
+  /// Set to the most recent validated result so the success animation can
+  /// replay. Cleared when the animation finishes.
+  ScannerResult? _successResult;
   bool _showResult = false;
   bool _showEmptyResult = false;
   bool _resultUiOpen = false;
@@ -388,6 +436,7 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
       _controller =
           widget.controller ?? FlexibleScannerController(config: widget.config);
       _lastResult = null;
+      _successResult = null;
       _showResult = false;
       _showEmptyResult = false;
       _attachController();
@@ -400,6 +449,7 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
     setState(() {
       _lastResult = result;
       _showEmptyResult = false;
+      if (result.isValid) _successResult = result;
       _showResult =
           result.isValid &&
           _config.resultPresentation == ScannerResultPresentation.overlay;
@@ -436,14 +486,13 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
         _resultUiOpen = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
-          showModalBottomSheet<void>(
+          showScannerResultSheet<void>(
             context: context,
-            builder: (context) => SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: _resultWidget(result),
-              ),
-            ),
+            config: _config.motion.resultSheet,
+            accentColor: widget.theme.successColor,
+            title: Text(widget.localization.resultTitle),
+            barrierLabel: widget.localization.resultTitle,
+            builder: (context) => _resultWidget(result),
           ).then((_) {
             _resultUiOpen = false;
             _maybeAutoClose();
@@ -491,12 +540,18 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
     }
     final body = LayoutBuilder(
       builder: (context, constraints) {
+        final motion = _config.motion;
+        final motionActive = motion.isActive(
+          context,
+          reducedMotionOverride: widget.reducedMotion,
+        );
         final cameraBuilder = widget.builders.cameraBuilder;
-        final camera = cameraBuilder == null
+        Widget camera = cameraBuilder == null
             ? _controller.engine.buildCameraView(
                 scanWindow: _controller.snapshot.value.supportsScanWindow
                     ? _config.scanWindow ?? _scanWindowFor(constraints)
                     : null,
+                fit: widget.previewFit,
               )
             : cameraBuilder(
                 context,
@@ -504,9 +559,30 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
                 _controller,
                 constraints,
               );
+        if (motion.focus.enabled) {
+          camera = ScannerFocusReticle(
+            config: motion.focus,
+            reducedMotion: motionActive ? widget.reducedMotion : true,
+            semanticLabel: widget.localization.focus,
+            onFocusRequest: (point) => unawaited(
+              _controller.setFocusPoint(point).catchError((Object _) {}),
+            ),
+            child: camera,
+          );
+        }
+
         final overlayBuilder = widget.builders.overlayBuilder;
         final overlay = overlayBuilder == null
-            ? ScannerOverlay(config: _config.overlay)
+            ? (motion.transition.enabled
+                  ? ScannerAnimatedOverlay(
+                      config: _config.overlay,
+                      transition: motion.transition,
+                      reducedMotion: motionActive ? widget.reducedMotion : true,
+                    )
+                  : ScannerOverlay(
+                      config: _config.overlay,
+                      reducedMotion: motionActive ? widget.reducedMotion : true,
+                    ))
             : overlayBuilder(context, constraints, _controller.state.value);
         final animationBuilder = widget.builders.animationBuilder;
         final animatedOverlay = animationBuilder == null
@@ -522,6 +598,7 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
           fit: StackFit.expand,
           children: <Widget>[
             camera,
+            _buildDetectionLayer(context, motionActive),
             if (_config.overlay.enabled) animatedOverlay,
             if (widget.showInstructions) _buildInstruction(context),
             if (widget.showControls) _buildControls(context),
@@ -529,61 +606,122 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
               valueListenable: _controller.state,
               builder: (context, state, _) => _buildStatus(context, state),
             ),
-            if (_showResult && _lastResult != null)
-              Positioned(
-                left: 20,
-                right: 20,
-                bottom: widget.showControls ? 90 : 20,
-                child: Material(
-                  color: widget.theme.controlBackgroundColor,
-                  borderRadius: BorderRadius.circular(12),
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: _resultWidget(_lastResult!),
-                  ),
-                ),
-              ),
-            if (_lastResult case final result? when !result.isValid)
-              Positioned(
-                left: 20,
-                right: 20,
-                bottom: widget.showControls ? 90 : 20,
-                child: Material(
-                  color: Colors.red.withValues(alpha: 0.9),
-                  borderRadius: BorderRadius.circular(12),
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Text(
-                      widget.localization.invalid,
-                      style: widget.theme.textStyle,
-                    ),
-                  ),
-                ),
-              ),
-            if (_showEmptyResult)
-              Positioned(
-                left: 20,
-                right: 20,
-                bottom: widget.showControls ? 90 : 20,
-                child: Material(
-                  color: widget.theme.controlBackgroundColor,
-                  borderRadius: BorderRadius.circular(12),
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Text(
-                      widget.localization.emptyResult,
-                      textAlign: TextAlign.center,
-                      style: widget.theme.textStyle,
-                    ),
-                  ),
-                ),
-              ),
+            _buildMessagePanel(context),
+            _buildSuccessLayer(context, motionActive),
           ],
         );
       },
     );
     return widget.safeArea ? SafeArea(child: body) : body;
   }
+
+  /// Live outlines for codes currently visible to the engine.
+  Widget _buildDetectionLayer(BuildContext context, bool motionActive) {
+    final builder = widget.builders.detectionBuilder;
+    if (builder != null) {
+      return ValueListenableBuilder<ScannerDetectionFrame>(
+        valueListenable: _controller.detections,
+        builder: (context, frame, _) => builder(context, _controller, frame),
+      );
+    }
+    final config = _config.motion.detectionBox;
+    if (!config.enabled || !motionActive) return const SizedBox.shrink();
+    return IgnorePointer(
+      child: ScannerDetectionBoxes(
+        detections: _controller.detections,
+        fit: widget.previewFit,
+        reducedMotion: widget.reducedMotion,
+        config: config.copyWith(
+          color: widget.theme.detectionColor ?? config.color,
+        ),
+      ),
+    );
+  }
+
+  /// The one-shot success animation played over a validated result.
+  Widget _buildSuccessLayer(BuildContext context, bool motionActive) {
+    final result = _successResult;
+    final builder = widget.builders.successBuilder;
+    if (builder != null) {
+      return result == null
+          ? const SizedBox.shrink()
+          : builder(context, _controller, result);
+    }
+    final config = _config.motion.success;
+    if (!config.enabled) return const SizedBox.shrink();
+    return ScannerSuccessAnimation(
+      trigger: result,
+      reducedMotion: motionActive ? widget.reducedMotion : true,
+      semanticLabel: widget.localization.success,
+      config: config.copyWith(color: widget.theme.successColor),
+    );
+  }
+
+  /// Result, invalid, and empty-result messages, cross-faded as they change.
+  Widget _buildMessagePanel(BuildContext context) {
+    final transition = _config.motion.transition;
+    Widget? panel;
+    String? key;
+    final last = _lastResult;
+    if (_showEmptyResult) {
+      panel = _messageCard(widget.localization.emptyResult);
+      key = 'empty';
+    } else if (last != null && !last.isValid) {
+      panel = _messageCard(
+        widget.localization.invalid,
+        color: widget.theme.errorColor.withValues(alpha: 0.92),
+      );
+      key = 'invalid';
+    } else if (_showResult && last != null) {
+      panel = Material(
+        color: widget.theme.controlBackgroundColor,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: _resultWidget(last),
+        ),
+      );
+      key = 'result:${last.timestamp.microsecondsSinceEpoch}';
+    }
+
+    return Positioned(
+      left: 20,
+      right: 20,
+      bottom: widget.showControls ? 90 : 20,
+      child: AnimatedSwitcher(
+        duration: transition.enabled
+            ? transition.controlDuration
+            : Duration.zero,
+        switchInCurve: transition.controlCurve,
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, 0.25),
+              end: Offset.zero,
+            ).animate(animation),
+            child: child,
+          ),
+        ),
+        child: panel == null
+            ? const SizedBox.shrink(key: ValueKey<String>('none'))
+            : KeyedSubtree(key: ValueKey<String>(key!), child: panel),
+      ),
+    );
+  }
+
+  Widget _messageCard(String message, {Color? color}) => Material(
+    color: color ?? widget.theme.controlBackgroundColor,
+    borderRadius: BorderRadius.circular(16),
+    child: Padding(
+      padding: const EdgeInsets.all(14),
+      child: Text(
+        message,
+        textAlign: TextAlign.center,
+        style: widget.theme.textStyle,
+      ),
+    ),
+  );
 
   Rect? _scanWindowFor(BoxConstraints constraints) {
     final overlay = _config.overlay;
@@ -615,16 +753,26 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
       right: 16,
       bottom: widget.showControls ? 78 : 16,
       child: Center(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: widget.theme.controlBackgroundColor,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-            child: Text(
-              widget.localization.instruction,
-              style: widget.theme.textStyle,
+        child: Semantics(
+          container: true,
+          label: widget.localization.instruction,
+          hint: _config.motion.focus.enabled ? widget.localization.focus : null,
+          child: ExcludeSemantics(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: widget.theme.controlBackgroundColor,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 9,
+                ),
+                child: Text(
+                  widget.localization.instruction,
+                  style: widget.theme.textStyle,
+                ),
+              ),
             ),
           ),
         ),
@@ -667,19 +815,55 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
     if (builder != null) {
       return Center(child: builder(context, _controller, state));
     }
-    return Center(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        decoration: BoxDecoration(
-          color: widget.theme.controlBackgroundColor,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Text(
-          message,
-          textAlign: TextAlign.center,
-          style: widget.theme.textStyle,
+    return Center(child: _statusCard(state, message));
+  }
+
+  /// A status chip that fades and scales in as the scanner changes state.
+  Widget _statusCard(ScannerState state, String message) {
+    final transition = _config.motion.transition;
+    final card = Container(
+      key: ValueKey<ScannerState>(state),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      decoration: BoxDecoration(
+        color: widget.theme.controlBackgroundColor,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (state == ScannerState.initializing) ...<Widget>[
+            SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: widget.theme.primaryColor,
+              ),
+            ),
+            const SizedBox(width: 12),
+          ],
+          Flexible(
+            child: Text(
+              message,
+              textAlign: TextAlign.center,
+              style: widget.theme.textStyle,
+            ),
+          ),
+        ],
+      ),
+    );
+    if (!transition.enabled) return card;
+    return AnimatedSwitcher(
+      duration: transition.controlDuration,
+      switchInCurve: transition.controlCurve,
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.94, end: 1).animate(animation),
+          child: child,
         ),
       ),
+      child: card,
     );
   }
 
@@ -701,29 +885,14 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
         valueListenable: _controller.snapshot,
         builder: (context, snapshot, _) => Material(
           color: widget.theme.controlBackgroundColor,
-          borderRadius: BorderRadius.circular(32),
+          borderRadius: BorderRadius.circular(widget.theme.controlBorderRadius),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: <Widget>[
-                if (_style(
-                  widget.builders.flashlight,
-                  enabled: snapshot.torchAvailable,
-                ).visible)
-                  _control(
-                    context,
-                    'flashlight',
-                    _style(
-                      widget.builders.flashlight,
-                      enabled: snapshot.torchAvailable,
-                    ),
-                    snapshot.torchEnabled
-                        ? Icons.flashlight_on
-                        : Icons.flashlight_off,
-                    widget.localization.flashlight,
-                    _controller.toggleTorch,
-                  ),
+                if (widget.builders.flashlight.visible)
+                  _flashlightControl(context, snapshot),
                 if (widget.builders.cameraSwitch.visible)
                   _control(
                     context,
@@ -733,7 +902,7 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
                     ),
                     Icons.cameraswitch,
                     widget.localization.switchCamera,
-                    _controller.switchCamera,
+                    _switchCamera,
                   ),
                 if (snapshot.supportsImageAnalysis &&
                     _config.imagePicker != null &&
@@ -773,6 +942,67 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
       ),
     );
   }
+
+  /// The torch control, animated unless a custom flashlight builder is set.
+  Widget _flashlightControl(BuildContext context, ScannerSnapshot snapshot) {
+    final style = _style(
+      widget.builders.flashlight,
+      enabled: widget.builders.flashlight.enabled && snapshot.torchAvailable,
+    );
+    final builder = widget.builders.flashlightBuilder;
+    final label = style.label ?? widget.localization.flashlight;
+    final motion = _config.motion;
+    final child = builder != null
+        ? builder(context, _controller, style, _toggleTorch)
+        : motion.isActive(context, reducedMotionOverride: widget.reducedMotion)
+        ? ScannerFlashlightButton(
+            enabled: style.enabled,
+            isOn: snapshot.torchEnabled,
+            onPressed: _toggleTorch,
+            color: style.color ?? widget.theme.primaryColor,
+            glowColor: widget.theme.accentColor,
+            iconSize: style.iconSize ?? widget.theme.iconSize,
+            size: style.size ?? widget.theme.controlSize,
+            padding: style.padding,
+            tooltip: label,
+            semanticLabel: label,
+            onIcon: style.icon ?? Icons.flashlight_on,
+            offIcon: style.icon ?? Icons.flashlight_off,
+            transition: motion.transition,
+            reducedMotion: widget.reducedMotion,
+          )
+        : IconButton(
+            tooltip: label,
+            onPressed: style.enabled ? _toggleTorch : null,
+            padding: style.padding,
+            iconSize: style.iconSize ?? widget.theme.iconSize,
+            color: style.color ?? widget.theme.primaryColor,
+            constraints: BoxConstraints.tightFor(
+              width: style.size ?? widget.theme.controlSize,
+              height: style.size ?? widget.theme.controlSize,
+            ),
+            icon: Icon(
+              style.icon ??
+                  (snapshot.torchEnabled
+                      ? Icons.flashlight_on
+                      : Icons.flashlight_off),
+            ),
+          );
+    return Expanded(
+      child: Align(
+        alignment:
+            style.position?.resolve(Directionality.of(context)) ??
+            Alignment.center,
+        child: child,
+      ),
+    );
+  }
+
+  void _toggleTorch() =>
+      unawaited(_controller.toggleTorch().catchError((Object _) {}));
+
+  void _switchCamera() =>
+      unawaited(_controller.switchCamera().catchError((Object _) {}));
 
   ScannerControlStyle _style(ScannerControlStyle style, {bool? enabled}) =>
       ScannerControlStyle(
@@ -845,7 +1075,9 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
               child: Slider(
                 value: snapshot.zoom.clamp(0.0, 1.0),
                 onChanged: style.enabled && snapshot.isRunning
-                    ? (value) => _controller.setZoom(value)
+                    ? (value) => unawaited(
+                        _controller.setZoom(value).catchError((Object _) {}),
+                      )
                     : null,
                 activeColor: style.color ?? widget.theme.accentColor,
                 inactiveColor: widget.theme.primaryColor.withValues(alpha: 0.4),

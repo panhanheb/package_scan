@@ -28,7 +28,7 @@ abstract interface class ScannerEngine {
 }
 
 /// [ScannerEngine] implementation backed by `mobile_scanner`.
-class MobileScannerEngine implements ScannerEngine {
+class MobileScannerEngine implements ScannerEngine, ScannerFocusCapableEngine {
   MobileScannerEngine({ScannerConfig config = const ScannerConfig()})
     : _config = config,
       _controller = mobile.MobileScannerController(
@@ -93,6 +93,14 @@ class MobileScannerEngine implements ScannerEngine {
   @override
   Future<void> resetZoom() => _controller.resetZoomScale();
 
+  /// Move the camera focus point. Does nothing on platforms that
+  /// `mobile_scanner` does not implement a focus point for.
+  @override
+  Future<void> setFocusPoint(Offset position) async {
+    if (!_supportsFocusPoint) return;
+    await _controller.setFocusPoint(position);
+  }
+
   @override
   Future<ScannerEngineCapture?> scanImage(String path) async {
     final capture = await _controller.analyzeImage(
@@ -139,6 +147,7 @@ class MobileScannerEngine implements ScannerEngine {
       supportsZoom: _supportsNativeCameraFeatures,
       supportsImageAnalysis: _supportsNativeCameraFeatures,
       supportsScanWindow: !kIsWeb,
+      supportsFocusPoint: _supportsFocusPoint,
       error: exception == null
           ? null
           : ScannerError(
@@ -169,7 +178,10 @@ class MobileScannerEngine implements ScannerEngine {
         ),
       );
     }
-    return ScannerEngineCapture(List.unmodifiable(barcodes));
+    return ScannerEngineCapture(
+      List.unmodifiable(barcodes),
+      imageSize: capture.size,
+    );
   }
 
   static ScannerError _mapException(Object error) => ScannerError(
@@ -179,6 +191,12 @@ class MobileScannerEngine implements ScannerEngine {
     message: 'Scanner engine error.',
     cause: error,
   );
+
+  /// Only Android and iOS implement a focus point in `mobile_scanner`.
+  static bool get _supportsFocusPoint =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
 
   static bool get _supportsNativeCameraFeatures =>
       !kIsWeb &&

@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.2.0
+
+Animated scanner UI. Everything new is additive and off by default, so an existing integration renders exactly as it did on `0.1.1`.
+
+### Added
+
+- `ScannerMotionConfig`, reachable through `ScannerConfig.motion`, bundling detection boxes, the success animation, the focus reticle, transitions, and the result sheet. `ScannerMotionConfig.premium()` is a tuned preset and `ScannerMotionConfig.none` disables all motion.
+- Overlay animation styles `gradientSweep`, `dualLaser`, `cornerPulse`, and `breathing`, plus `direction`, `bounce`, `gradientColors`, `glowRadius`, `sweepExtent`, and `trailExtent` on `ScannerAnimationConfig`.
+- `borderGradient`, `frameGlowColor`, and `frameGlowRadius` on `ScannerOverlayConfig`, and `ScannerOverlayConfig.lerp` for interpolating between frames.
+- `ScannerAnimatedOverlay`, which morphs between overlay configurations with `TweenAnimationBuilder` for smooth scanner mode transitions.
+- `FlexibleScannerController.detections`, a `ValueListenable<ScannerDetectionFrame>` of live barcode outlines, including codes suppressed as duplicates. It carries geometry and format only.
+- `ScannerDetectionBoxes`, `ScannerDetectionBoxPainter`, `ScannerDetectionBoxConfig`, and `ScannerPreviewTransform` for drawing bounding boxes aligned with the preview's `BoxFit`.
+- `ScannerSuccessAnimation`, `ScannerSuccessPainter`, and `ScannerSuccessAnimationConfig`.
+- `ScannerFocusReticle`, `ScannerFocusPainter`, and `ScannerFocusAnimationConfig`, with real focus-point support on Android and iOS through `FlexibleScannerController.setFocusPoint`, the optional `ScannerFocusCapableEngine` interface, and `ScannerSnapshot.supportsFocusPoint`.
+- `ScannerFlashlightButton`, `ScannerResultSheet`, `showScannerResultSheet`, `ScannerResultSheetConfig`, and `ScannerTransitionConfig`.
+- `ScannerBuilders.successBuilder` and `ScannerBuilders.detectionBuilder`.
+- `previewFit` and `reducedMotion` on `FlexibleScanner` and `FlexibleScannerView`; `scannerReducedMotion` for reading the platform setting.
+- `successColor`, `errorColor`, `detectionColor`, and `controlBorderRadius` on `ScannerThemeData`; `focus`, `detected`, `resultTitle`, `copy`, and `scanAgain` on `ScannerLocalization`.
+- `imageSize` on `ScannerEngineCapture`, mapped from the engine's camera input size.
+
+### Fixed
+
+- `ScannerOverlay` no longer swallows taps aimed at the camera preview. `CustomPainter.hitTestSelf` defaults to true, so every scanner painter now opts out of hit testing.
+- `ScannerOverlayConfig` and `ScannerAnimationConfig` compare by value, so `shouldRepaint` no longer repaints on every rebuild of an unchanged configuration.
+- Changing an overlay animation's duration while it runs restarts the cycle instead of leaving it mid-sweep.
+- Torch, camera switch, and zoom controls no longer leave unhandled asynchronous errors when a platform call fails.
+
+### Changed
+
+- The example app is split into `example/lib/src/`, with light and dark themes, a demo catalogue, and an animation playground. `example/lib/main.dart` is now a short entry point.
+- Overlay, detection, success, and focus layers each render inside a `RepaintBoundary`.
+
+
 ## 0.1.1
 
 - Refactor `example/lib/main.dart` using an enhanced `DemoKind` enum and shared helper widgets.

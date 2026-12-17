@@ -161,6 +161,147 @@ void main() {
       expect(engine.disposeCount, 1);
       await expectLater(controller.start(), throwsStateError);
     });
+
+    test('publishes detection outlines for every visible barcode', () async {
+      final engine = FakeScannerEngine();
+      final controller = FlexibleScannerController(
+        engine: engine,
+        config: const ScannerConfig(
+          mode: ScannerMode.continuous,
+          duplicateWindow: Duration(seconds: 60),
+        ),
+      );
+
+      await controller.start();
+      expect(controller.detections.value.isEmpty, isTrue);
+
+      engine.emit(<ScannerEngineBarcode>[
+        const ScannerEngineBarcode(
+          value: 'one',
+          format: ScannerBarcodeFormat.qrCode,
+          corners: <Offset>[Offset(0, 0), Offset(5, 0), Offset(5, 5)],
+        ),
+        // Reported without corners, so it cannot be outlined.
+        const ScannerEngineBarcode(
+          value: 'two',
+          format: ScannerBarcodeFormat.qrCode,
+        ),
+      ], imageSize: const Size(640, 480));
+      await Future<void>.delayed(Duration.zero);
+
+      final frame = controller.detections.value;
+      expect(frame.detections, hasLength(1));
+      expect(frame.detections.single.format, ScannerBarcodeFormat.qrCode);
+      expect(frame.imageSize, const Size(640, 480));
+      expect(frame.sequence, 1);
+
+      await controller.dispose();
+    });
+
+    test(
+      'keeps reporting outlines for codes suppressed as duplicates',
+      () async {
+        final engine = FakeScannerEngine();
+        final controller = FlexibleScannerController(
+          engine: engine,
+          config: const ScannerConfig(
+            mode: ScannerMode.continuous,
+            duplicateWindow: Duration(seconds: 60),
+          ),
+        );
+        final values = <String>[];
+        final subscription = controller.results.listen(
+          (r) => values.add(r.value),
+        );
+
+        await controller.start();
+        for (var i = 0; i < 2; i++) {
+          engine.emit(<ScannerEngineBarcode>[
+            const ScannerEngineBarcode(
+              value: 'same',
+              format: ScannerBarcodeFormat.qrCode,
+              corners: <Offset>[Offset(0, 0), Offset(5, 0), Offset(5, 5)],
+            ),
+          ], imageSize: const Size(100, 100));
+          await Future<void>.delayed(Duration.zero);
+        }
+
+        expect(values, <String>['same'], reason: 'the repeat is suppressed');
+        expect(controller.detections.value.detections, hasLength(1));
+        expect(controller.detections.value.sequence, 2);
+
+        await subscription.cancel();
+        await controller.dispose();
+      },
+    );
+
+    test('clears detections on stop and on reset', () async {
+      final engine = FakeScannerEngine();
+      final controller = FlexibleScannerController(
+        engine: engine,
+        config: const ScannerConfig(mode: ScannerMode.continuous),
+      );
+
+      await controller.start();
+      engine.emit(<ScannerEngineBarcode>[
+        const ScannerEngineBarcode(
+          value: 'one',
+          format: ScannerBarcodeFormat.qrCode,
+          corners: <Offset>[Offset(0, 0), Offset(5, 0), Offset(5, 5)],
+        ),
+      ], imageSize: const Size(100, 100));
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.detections.value.isEmpty, isFalse);
+
+      await controller.stop();
+      expect(controller.detections.value.isEmpty, isTrue);
+
+      await controller.dispose();
+    });
+
+    test(
+      'setFocusPoint is a no-op for an engine without focus support',
+      () async {
+        final engine = FakeScannerEngine();
+        final controller = FlexibleScannerController(
+          engine: engine,
+          config: const ScannerConfig(autoStart: false),
+        );
+
+        await controller.start();
+        expect(controller.supportsFocusPoint, isFalse);
+        // Must resolve rather than throw, so a tap handler can call it blindly.
+        await controller.setFocusPoint(const Offset(0.5, 0.5));
+
+        await controller.dispose();
+      },
+    );
+
+    test(
+      'setFocusPoint clamps and forwards to a focus-capable engine',
+      () async {
+        final engine = FocusFakeScannerEngine();
+        final controller = FlexibleScannerController(
+          engine: engine,
+          config: const ScannerConfig(autoStart: false),
+        );
+
+        await controller.start();
+        await controller.setFocusPoint(const Offset(0.25, 0.75));
+        await controller.setFocusPoint(const Offset(-2, 4));
+
+        expect(engine.focusPoints, <Offset>[
+          const Offset(0.25, 0.75),
+          const Offset(0, 1),
+        ]);
+        expect(
+          () => controller.setFocusPoint(const Offset(double.nan, 0)),
+          throwsArgumentError,
+        );
+
+        await controller.dispose();
+      },
+    );
   });
 }
 
@@ -173,6 +314,16 @@ class DenyPermission implements ScannerPermissionHandler {
   @override
   Future<ScannerPermissionStatus> requestCameraPermission() async =>
       ScannerPermissionStatus.denied;
+}
+
+/// A fake engine that also reports the optional focus capability.
+class FocusFakeScannerEngine extends FakeScannerEngine
+    implements ScannerFocusCapableEngine {
+  final List<Offset> focusPoints = <Offset>[];
+
+  @override
+  Future<void> setFocusPoint(Offset position) async =>
+      focusPoints.add(position);
 }
 
 class FakeScannerEngine implements ScannerEngine {
@@ -251,8 +402,8 @@ class FakeScannerEngine implements ScannerEngine {
   Widget buildCameraView({Rect? scanWindow, BoxFit fit = BoxFit.cover}) =>
       const ColoredBox(color: Color(0xFF000000));
 
-  void emit(List<ScannerEngineBarcode> barcodes) {
-    _captures.add(ScannerEngineCapture(barcodes));
+  void emit(List<ScannerEngineBarcode> barcodes, {Size imageSize = Size.zero}) {
+    _captures.add(ScannerEngineCapture(barcodes, imageSize: imageSize));
   }
 
   @override

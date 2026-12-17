@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'animation.dart';
 import 'models.dart';
 import 'overlay.dart';
 
@@ -50,6 +51,7 @@ class ScannerConfig {
     this.initialZoom = 1,
     this.scanWindow,
     this.overlay = const ScannerOverlayConfig(),
+    this.motion = const ScannerMotionConfig(),
     this.feedback = const ScannerFeedbackConfig(),
     this.validator,
     this.permissionHandler,
@@ -74,6 +76,9 @@ class ScannerConfig {
   /// A preview-relative detection rectangle. Engine support varies by platform.
   final Rect? scanWindow;
   final ScannerOverlayConfig overlay;
+
+  /// Motion and animation behaviour of the default scanner UI.
+  final ScannerMotionConfig motion;
   final ScannerFeedbackConfig feedback;
   final ScannerResultValidator? validator;
   final ScannerPermissionHandler? permissionHandler;
@@ -96,6 +101,7 @@ class ScannerConfig {
     double? initialZoom,
     Rect? scanWindow,
     ScannerOverlayConfig? overlay,
+    ScannerMotionConfig? motion,
     ScannerFeedbackConfig? feedback,
     ScannerResultValidator? validator,
     ScannerPermissionHandler? permissionHandler,
@@ -120,6 +126,7 @@ class ScannerConfig {
     initialZoom: initialZoom ?? this.initialZoom,
     scanWindow: clearScanWindow ? null : scanWindow ?? this.scanWindow,
     overlay: overlay ?? this.overlay,
+    motion: motion ?? this.motion,
     feedback: feedback ?? this.feedback,
     validator: clearValidator ? null : validator ?? this.validator,
     permissionHandler: clearPermissionHandler
@@ -142,6 +149,10 @@ class ScannerThemeData {
     this.textStyle = const TextStyle(color: Colors.white),
     this.iconSize = 28,
     this.controlSize = 48,
+    this.successColor = const Color(0xFF69F0AE),
+    this.errorColor = const Color(0xFFFF5252),
+    this.detectionColor,
+    this.controlBorderRadius = 32,
   });
 
   final Color primaryColor;
@@ -152,6 +163,16 @@ class ScannerThemeData {
   final double iconSize;
   final double controlSize;
 
+  /// Used by the success animation and the result panel.
+  final Color successColor;
+
+  /// Used by the invalid-result panel and error messages.
+  final Color errorColor;
+
+  /// Outline colour for live detections. Falls back to [accentColor].
+  final Color? detectionColor;
+  final double controlBorderRadius;
+
   ScannerThemeData copyWith({
     Color? primaryColor,
     Color? accentColor,
@@ -160,6 +181,10 @@ class ScannerThemeData {
     TextStyle? textStyle,
     double? iconSize,
     double? controlSize,
+    Color? successColor,
+    Color? errorColor,
+    Color? detectionColor,
+    double? controlBorderRadius,
   }) => ScannerThemeData(
     primaryColor: primaryColor ?? this.primaryColor,
     accentColor: accentColor ?? this.accentColor,
@@ -169,6 +194,10 @@ class ScannerThemeData {
     textStyle: textStyle ?? this.textStyle,
     iconSize: iconSize ?? this.iconSize,
     controlSize: controlSize ?? this.controlSize,
+    successColor: successColor ?? this.successColor,
+    errorColor: errorColor ?? this.errorColor,
+    detectionColor: detectionColor ?? this.detectionColor,
+    controlBorderRadius: controlBorderRadius ?? this.controlBorderRadius,
   );
 }
 
@@ -192,6 +221,9 @@ class ScannerLocalization {
     this.gallery = 'Scan from gallery',
     this.zoom = 'Zoom',
     this.close = 'Close scanner',
+    this.focus = 'Tap to focus the camera',
+    this.detected = 'Code detected',
+    this.resultTitle = 'Scan result',
   });
 
   final String title;
@@ -211,6 +243,13 @@ class ScannerLocalization {
   final String zoom;
   final String close;
 
+  /// Accessibility hint for the tap-to-focus gesture.
+  final String focus;
+
+  /// Announced when a barcode outline appears on screen.
+  final String detected;
+  final String resultTitle;
+
   ScannerLocalization copyWith({
     String? title,
     String? instruction,
@@ -228,6 +267,9 @@ class ScannerLocalization {
     String? gallery,
     String? zoom,
     String? close,
+    String? focus,
+    String? detected,
+    String? resultTitle,
   }) => ScannerLocalization(
     title: title ?? this.title,
     instruction: instruction ?? this.instruction,
@@ -245,5 +287,8 @@ class ScannerLocalization {
     gallery: gallery ?? this.gallery,
     zoom: zoom ?? this.zoom,
     close: close ?? this.close,
+    focus: focus ?? this.focus,
+    detected: detected ?? this.detected,
+    resultTitle: resultTitle ?? this.resultTitle,
   );
 }

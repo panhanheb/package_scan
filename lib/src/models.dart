@@ -101,6 +101,7 @@ class ScannerSnapshot {
     this.isRunning = false,
     this.supportsZoom = false,
     this.supportsImageAnalysis = false,
+    this.supportsFocusPoint = false,
     this.supportsScanWindow = false,
     this.error,
   });
@@ -116,6 +117,9 @@ class ScannerSnapshot {
   final bool supportsZoom;
   final bool supportsImageAnalysis;
   final bool supportsScanWindow;
+
+  /// Whether the engine can move the camera focus point on this platform.
+  final bool supportsFocusPoint;
   final ScannerError? error;
 
   ScannerSnapshot copyWith({
@@ -130,6 +134,7 @@ class ScannerSnapshot {
     bool? supportsZoom,
     bool? supportsImageAnalysis,
     bool? supportsScanWindow,
+    bool? supportsFocusPoint,
     ScannerError? error,
     bool clearError = false,
   }) => ScannerSnapshot(
@@ -144,6 +149,7 @@ class ScannerSnapshot {
     supportsZoom: supportsZoom ?? this.supportsZoom,
     supportsImageAnalysis: supportsImageAnalysis ?? this.supportsImageAnalysis,
     supportsScanWindow: supportsScanWindow ?? this.supportsScanWindow,
+    supportsFocusPoint: supportsFocusPoint ?? this.supportsFocusPoint,
     error: clearError ? null : error ?? this.error,
   );
 }
@@ -166,9 +172,13 @@ class ScannerEngineBarcode {
 
 @immutable
 class ScannerEngineCapture {
-  const ScannerEngineCapture(this.barcodes);
+  const ScannerEngineCapture(this.barcodes, {this.imageSize = Size.zero});
 
   final List<ScannerEngineBarcode> barcodes;
+
+  /// Size of the camera input image the barcode corners were measured in.
+  /// [Size.zero] when the engine does not report it.
+  final Size imageSize;
 }
 
 /// Lifecycle and capability state emitted by an engine.
@@ -186,6 +196,7 @@ class ScannerEngineState {
     this.isStarting = false,
     this.supportsZoom = false,
     this.supportsImageAnalysis = false,
+    this.supportsFocusPoint = false,
     this.supportsScanWindow = false,
     this.error,
   });
@@ -202,6 +213,9 @@ class ScannerEngineState {
   final bool supportsZoom;
   final bool supportsImageAnalysis;
   final bool supportsScanWindow;
+
+  /// Whether the engine can move the camera focus point on this platform.
+  final bool supportsFocusPoint;
   final ScannerError? error;
 }
 
@@ -223,4 +237,84 @@ ScannerBarcodeFormat scannerFormatFromName(String name) {
     return ScannerBarcodeFormat.itf;
   }
   return ScannerBarcodeFormat.unknown;
+}
+
+/// One live barcode outline reported by the engine for the current frame.
+///
+/// A detection intentionally carries geometry and format only. Decoded values
+/// are delivered through [ScannerResult] so that overlay rendering never holds
+/// on to scanned data.
+@immutable
+class ScannerDetection {
+  const ScannerDetection({
+    required this.format,
+    this.corners = const <Offset>[],
+  });
+
+  final ScannerBarcodeFormat format;
+
+  /// Corner points in the camera input coordinate space described by
+  /// [ScannerDetectionFrame.imageSize]. Empty when the engine cannot report
+  /// corners, which is the case for some web barcode types.
+  final List<Offset> corners;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ScannerDetection &&
+          other.format == format &&
+          listEquals(other.corners, corners);
+
+  @override
+  int get hashCode => Object.hash(format, Object.hashAll(corners));
+}
+
+/// The set of outlines seen in one camera frame.
+@immutable
+class ScannerDetectionFrame {
+  const ScannerDetectionFrame({
+    this.detections = const <ScannerDetection>[],
+    this.imageSize = Size.zero,
+    this.sequence = 0,
+  });
+
+  /// An empty frame, used before the first detection and after a reset.
+  static const ScannerDetectionFrame empty = ScannerDetectionFrame();
+
+  final List<ScannerDetection> detections;
+
+  /// Size of the camera input the corners were measured in. [Size.zero] when
+  /// the engine does not report it, in which case outlines cannot be mapped
+  /// onto the preview.
+  final Size imageSize;
+
+  /// Increments once per reported frame, so listeners can distinguish a
+  /// repeated detection from a new one.
+  final int sequence;
+
+  bool get isEmpty => detections.isEmpty;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ScannerDetectionFrame &&
+          other.sequence == sequence &&
+          other.imageSize == imageSize &&
+          listEquals(other.detections, detections);
+
+  @override
+  int get hashCode =>
+      Object.hash(sequence, imageSize, Object.hashAll(detections));
+}
+
+/// Optional engine capability: moving the camera's focus point.
+///
+/// Implemented as a separate interface so that adding focus support does not
+/// break existing [ScannerEngine] implementations. A controller checks for this
+/// interface at runtime and reports the result through
+/// [ScannerSnapshot.supportsFocusPoint].
+abstract interface class ScannerFocusCapableEngine {
+  /// Move the camera focus to [position], expressed in normalized preview
+  /// coordinates between `Offset.zero` and `Offset(1, 1)`.
+  Future<void> setFocusPoint(Offset position);
 }
