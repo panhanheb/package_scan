@@ -1,6 +1,6 @@
 name: mobileapp_scanner
 description: A fully customizable Flutter QR code and barcode scanner.
-version: 0.2.0
+version: 0.1.2
 repository: https://github.com/panhanheb/package_scan.git
 issue_tracker: https://github.com/panhanheb/package_scan.git/issues
 topics:
