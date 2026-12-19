@@ -17,7 +17,7 @@ A Flutter package for QR code and barcode scanning with a replaceable camera eng
 
 - Flutter 3.47 or newer and Dart 3.13 or newer.
 - Android, iOS, macOS, or web for the default `mobile_scanner` engine. Linux and Windows camera scanning are not supported by that engine.
-- Camera permission configuration in the consuming application. See [platform setup](docs/PLATFORM_SETUP.md).
+- Camera permission configuration in the consuming application. See [platform setup](doc/PLATFORM_SETUP.md).
 
 ## Install
 
@@ -145,7 +145,7 @@ FlexibleScanner(
 )
 ```
 
-Set `layoutBuilder` to replace the complete scanner UI. See [customization](docs/CUSTOMIZATION.md) and [examples](docs/EXAMPLES.md).
+Set `layoutBuilder` to replace the complete scanner UI. See [customization](doc/CUSTOMIZATION.md) and [examples](doc/EXAMPLES.md).
 
 ## Gallery scanning
 
@@ -159,7 +159,7 @@ final config = ScannerConfig(
 );
 ```
 
-The package does not add an image picker dependency. See [installation](docs/INSTALLATION.md) for the optional app dependency and platform notes.
+The package does not add an image picker dependency. See [installation](doc/INSTALLATION.md) for the optional app dependency and platform notes.
 
 ## Examples and development
 
@@ -175,7 +175,7 @@ flutter test
 flutter build web --release
 ```
 
-See [architecture](docs/ARCHITECTURE.md), [API reference](docs/API_REFERENCE.md), [testing](docs/TESTING.md), and [publishing](docs/PUBLISHING.md). Physical camera checks must be done on supported devices; automated tests use a mock engine.
+See [architecture](doc/ARCHITECTURE.md), [API reference](doc/API_REFERENCE.md), [testing](doc/TESTING.md), and [publishing](doc/PUBLISHING.md). Physical camera checks must be done on supported devices; automated tests use a mock engine.
 
 ## Privacy
 

@@ -44,7 +44,7 @@ Disable the package overlay with `overlay: const ScannerOverlayConfig(enabled: f
 
 `ScannerAnimationConfig` supports vertical, horizontal, and dual lasers, a gradient sweep, pulse, breathing, pulsing corners, border, success, and error styles. It accepts duration, curve, colour, thickness, travel direction, bounce behaviour, glow radius, sweep thickness, and trail length. Set `enabled: false` to stop it. Frame glow and a gradient border come from `ScannerOverlayConfig.frameGlowRadius`, `frameGlowColor`, and `borderGradient`.
 
-Everything else — detection outlines, the success burst, the focus reticle, frame transitions, and the result sheet — is configured through `ScannerConfig.motion`. See the animation section of the README for the full set and `docs/API_REFERENCE.md` for each type.
+Everything else — detection outlines, the success burst, the focus reticle, frame transitions, and the result sheet — is configured through `ScannerConfig.motion`. See the animation section of the README for the full set and `doc/API_REFERENCE.md` for each type.
 
 The default overlay and every motion widget respect `MediaQuery.disableAnimations`. Pass `reducedMotion` to `FlexibleScanner`, `FlexibleScannerView`, or an individual motion widget to force a value, and set `ScannerMotionConfig.respectReducedMotion` to `false` to ignore the platform setting. Custom animation builders should follow the same preference; `scannerReducedMotion(context)` reads it.
 
