@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0
+## 0.1.3
 
 Animated scanner UI. Everything new is additive and off by default, so an existing integration renders exactly as it did on `0.1.1`.
 
