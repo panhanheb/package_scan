@@ -34,6 +34,8 @@ class _DemoPageState extends State<DemoPage> {
   late final StreamSubscription<ScannerResult> _results;
   int _frameIndex = 0;
 
+  bool get _isModeTransition => widget.demo == ScannerDemo.modeTransition;
+
   @override
   void initState() {
     super.initState();
@@ -52,8 +54,9 @@ class _DemoPageState extends State<DemoPage> {
 
   /// The live overlay configuration, which the mode-transition demo changes.
   ScannerOverlayConfig get _overlay {
-    if (widget.demo != ScannerDemo.modeTransition) return _config.overlay;
-    final (_, width, height, shape) = _frames[_frameIndex];
+    if (!_isModeTransition) return _config.overlay;
+    final (_, double width, double height, ScannerOverlayShape shape) =
+        _frames[_frameIndex];
     return _config.overlay.copyWith(width: width, height: height, shape: shape);
   }
 
@@ -61,19 +64,19 @@ class _DemoPageState extends State<DemoPage> {
   Widget build(BuildContext context) => FlexibleScanner(
     controller: _controller,
     title: widget.demo.title,
-    theme: ScannerThemeData(
+    theme: const ScannerThemeData(
       accentColor: exampleAccent,
       successColor: exampleAccent,
       detectionColor: exampleAccent,
-      controlBackgroundColor: Colors.black.withValues(alpha: 0.6),
+      controlBackgroundColor: Color(0x99000000),
     ),
     localization: const ScannerLocalization(
       instruction: 'Hold a code inside the frame',
     ),
     reducedMotion: widget.demo == ScannerDemo.reducedMotion ? true : null,
     builders: ScannerBuilders(
-      // The overlay is rebuilt from `_overlay` so the mode-transition demo can
-      // morph the frame while the camera keeps running.
+      // Rebuilt from `_overlay` so the mode-transition demo can morph the
+      // frame while the camera keeps running.
       overlayBuilder: (context, constraints, state) => ScannerAnimatedOverlay(
         config: _overlay,
         transition: _config.motion.transition,
@@ -85,7 +88,7 @@ class _DemoPageState extends State<DemoPage> {
               onClose: () => Navigator.maybePop(context),
             )
           : null,
-      controlsBuilder: widget.demo == ScannerDemo.modeTransition
+      controlsBuilder: _isModeTransition
           ? (context, controller, state) => _FrameSwitcher(
               labels: <String>[for (final frame in _frames) frame.$1],
               index: _frameIndex,
@@ -149,6 +152,8 @@ class _HeadlessLayout extends StatelessWidget {
     required this.onClose,
   });
 
+  static const Color _accent = Colors.cyanAccent;
+
   final FlexibleScannerController controller;
   final ScannerState state;
   final VoidCallback onClose;
@@ -170,7 +175,7 @@ class _HeadlessLayout extends StatelessWidget {
           config: const ScannerDetectionBoxConfig(
             enabled: true,
             style: ScannerDetectionBoxStyle.polygon,
-            color: Colors.cyanAccent,
+            color: _accent,
             fillColor: Color(0x2200E5FF),
             glowRadius: 8,
           ),
@@ -198,7 +203,7 @@ class _HeadlessLayout extends StatelessWidget {
                 onPressed: () => unawaited(
                   controller.toggleTorch().catchError((Object _) {}),
                 ),
-                glowColor: Colors.cyanAccent,
+                glowColor: _accent,
                 tooltip: 'Toggle flashlight',
               ),
             ),

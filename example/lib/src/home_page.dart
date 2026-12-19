@@ -19,9 +19,19 @@ class HomePage extends StatelessWidget {
 
   bool get _isDark => themeMode == ThemeMode.dark;
 
+  void _open(BuildContext context, ScannerDemo demo) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => demo == ScannerDemo.playground
+            ? const PlaygroundPage()
+            : DemoPage(demo: demo),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final ThemeData theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Animated scanner'),
@@ -34,42 +44,32 @@ class HomePage extends StatelessWidget {
           ),
         ],
       ),
-      body: ListView.separated(
+      body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 12),
-        itemCount: demos.length + 1,
-        separatorBuilder: (_, _) => const SizedBox(height: 4),
-        itemBuilder: (context, index) {
-          if (index == 0) {
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
-              child: Text(
-                'Each entry runs the package with a different motion setup. '
-                'Camera access is requested when a scanner starts.',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            );
-          }
-          final demo = demos[index - 1];
-          return ListTile(
-            leading: CircleAvatar(
-              backgroundColor: theme.colorScheme.primaryContainer,
-              foregroundColor: theme.colorScheme.onPrimaryContainer,
-              child: Icon(demo.icon),
-            ),
-            title: Text(demo.title),
-            subtitle: Text(demo.description),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push<void>(
-              MaterialPageRoute<void>(
-                builder: (_) => demo == ScannerDemo.playground
-                    ? const PlaygroundPage()
-                    : DemoPage(demo: demo),
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+            child: Text(
+              'Each entry runs the package with a different motion setup. '
+              'Camera access is requested when a scanner starts.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-          );
-        },
+          ),
+          for (final ScannerDemo demo in demos)
+            ListTile(
+              leading: CircleAvatar(
+                backgroundColor: theme.colorScheme.primaryContainer,
+                foregroundColor: theme.colorScheme.onPrimaryContainer,
+                child: Icon(demo.icon),
+              ),
+              title: Text(demo.title),
+              subtitle: Text(demo.description),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _open(context, demo),
+            ),
+        ],
       ),
     );
   }

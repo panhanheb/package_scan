@@ -2,7 +2,10 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobileapp_scanner/mobileapp_scanner.dart';
 
-/// Common retail barcode symbologies, reused by several demos.
+/// Accent colour used by the demos unless the playground overrides it.
+const Color exampleAccent = Color(0xFF69F0AE);
+
+/// Retail barcode symbologies, used by the result-sheet demo.
 const List<ScannerBarcodeFormat> retailFormats = <ScannerBarcodeFormat>[
   ScannerBarcodeFormat.code128,
   ScannerBarcodeFormat.ean13,
@@ -11,194 +14,174 @@ const List<ScannerBarcodeFormat> retailFormats = <ScannerBarcodeFormat>[
   ScannerBarcodeFormat.upcE,
 ];
 
+const ScannerAnimationStyle _laser = ScannerAnimationStyle.verticalLaser;
+const ScannerAnimationStyle _sweep = ScannerAnimationStyle.gradientSweep;
+const ScannerAnimationStyle _still = ScannerAnimationStyle.none;
+
 /// Every integration shown by the example app.
+///
+/// Each value carries its own copy and starting animation, so the home page,
+/// the demo page, and the tests all read from this one table.
 enum ScannerDemo {
   premium(
     'Premium animated scanner',
-    'Gradient sweep, glowing frame, detection boxes, success burst.',
+    'Gradient sweep, glowing frame, '
+        'detection boxes, success burst.',
     Icons.auto_awesome,
+    _sweep,
   ),
   laser(
     'Classic laser',
     'Bouncing laser line with a soft trail behind it.',
     Icons.horizontal_rule,
+    _laser,
   ),
   gradientSweep(
     'Gradient sweep',
-    'A translucent band sweeping across the scan window.',
+    'A translucent band sweeping across the scan '
+        'window.',
     Icons.gradient,
+    _sweep,
   ),
   cornerPulse(
     'Pulsing corners',
     'Corner marks that breathe and glow in place.',
     Icons.crop_free,
+    ScannerAnimationStyle.cornerPulse,
   ),
   detectionBoxes(
     'Detection boxes',
-    'Animated outlines around every code the camera can see.',
+    'Animated outlines around every code the '
+        'camera can see.',
     Icons.center_focus_strong,
+    _laser,
   ),
   tapToFocus(
     'Tap to focus',
-    'Focus reticle animation, forwarded to the camera where supported.',
+    'Focus reticle animation, forwarded to the camera '
+        'where supported.',
     Icons.filter_center_focus,
+    _laser,
   ),
   resultSheet(
     'Animated result sheet',
-    'Validated results presented in a motion-matched bottom sheet.',
+    'Validated results presented in a '
+        'motion-matched bottom sheet.',
     Icons.vertical_align_bottom,
+    _laser,
   ),
   modeTransition(
     'Mode transitions',
-    'Morph the scan frame between QR, barcode, and document shapes.',
+    'Morph the scan frame between QR, '
+        'barcode, and document shapes.',
     Icons.swap_horiz,
+    ScannerAnimationStyle.breathing,
   ),
   continuous(
     'Continuous scanning',
-    'Keeps scanning while filtering repeated values.',
+    'Keeps scanning while filtering repeated '
+        'values.',
     Icons.repeat,
+    _laser,
   ),
   gallery(
     'Scan from gallery',
-    'Injects an image picker supplied by the host app.',
+    'Injects an image picker supplied by the host '
+        'app.',
     Icons.photo_library,
+    _laser,
   ),
   headless(
     'Headless integration',
-    'Builds a complete custom layout around the engine preview.',
+    'Builds a complete custom layout around the '
+        'engine preview.',
     Icons.code,
+    _still,
   ),
   playground(
     'Animation playground',
-    'Change every animation, colour, and shape while the camera runs.',
+    'Change every animation, colour, and '
+        'shape while the camera runs.',
     Icons.tune,
+    _sweep,
   ),
   reducedMotion(
     'Reduced motion',
-    'The same scanner with all animation suppressed.',
+    'The same scanner with all animation '
+        'suppressed.',
     Icons.accessibility_new,
+    _still,
   );
 
-  const ScannerDemo(this.title, this.description, this.icon);
+  const ScannerDemo(this.title, this.description, this.icon, this.style);
 
   final String title;
   final String description;
   final IconData icon;
 
+  /// Overlay animation this demo opens with.
+  final ScannerAnimationStyle style;
+
   /// Whether the demo renders its own layout instead of the packaged one.
-  bool get isCustomLayout =>
-      this == ScannerDemo.headless || this == ScannerDemo.playground;
+  bool get isCustomLayout => this == headless || this == playground;
 
   /// The scanner configuration this demo starts with.
   ScannerConfig buildConfig({Color accent = exampleAccent}) => ScannerConfig(
-    mode: this == ScannerDemo.continuous
-        ? ScannerMode.continuous
-        : ScannerMode.single,
-    formats: switch (this) {
-      ScannerDemo.detectionBoxes || ScannerDemo.continuous => const [],
-      ScannerDemo.resultSheet => retailFormats,
-      _ => const [],
-    },
+    mode: this == continuous ? ScannerMode.continuous : ScannerMode.single,
+    formats: this == resultSheet ? retailFormats : const [],
     duplicateWindow: const Duration(seconds: 3),
     overlay: _overlay(accent),
     motion: _motion(accent),
-    imagePicker: this == ScannerDemo.gallery
+    imagePicker: this == gallery
         ? () async =>
               (await ImagePicker().pickImage(source: ImageSource.gallery))?.path
         : null,
-    resultPresentation: this == ScannerDemo.resultSheet
+    resultPresentation: this == resultSheet
         ? ScannerResultPresentation.bottomSheet
         : ScannerResultPresentation.overlay,
   );
 
   ScannerOverlayConfig _overlay(Color accent) {
-    final base = ScannerOverlayConfig(
+    final bool glow = this == premium;
+    return ScannerOverlayConfig(
       enabled: !isCustomLayout,
-      borderColor: Colors.white,
       cornerRadius: 20,
       cornerLength: 32,
       opacity: 0.62,
+      borderGradient: glow ? <Color>[Colors.white, accent] : null,
+      frameGlowColor: glow ? accent : null,
+      frameGlowRadius: glow ? 10 : 0,
+      animation: ScannerAnimationConfig(
+        enabled: style != _still,
+        style: style,
+        color: accent,
+        thickness: style == _laser ? 2.5 : 2,
+        bounce: style == _laser,
+        duration: Duration(
+          milliseconds: style == ScannerAnimationStyle.cornerPulse
+              ? 1100
+              : 2200,
+        ),
+        glowRadius: glow ? 8 : 6,
+        sweepExtent: 70,
+        trailExtent: style == _laser ? 44 : 0,
+      ),
     );
-    return switch (this) {
-      ScannerDemo.premium => base.copyWith(
-        frameGlowColor: accent,
-        frameGlowRadius: 10,
-        borderGradient: <Color>[Colors.white, accent],
-        animation: ScannerAnimationConfig(
-          enabled: true,
-          style: ScannerAnimationStyle.gradientSweep,
-          color: accent,
-          duration: const Duration(milliseconds: 2200),
-          bounce: false,
-          glowRadius: 8,
-          sweepExtent: 70,
-        ),
-      ),
-      ScannerDemo.laser => base.copyWith(
-        animation: ScannerAnimationConfig(
-          enabled: true,
-          style: ScannerAnimationStyle.verticalLaser,
-          color: accent,
-          thickness: 2.5,
-          glowRadius: 6,
-          trailExtent: 44,
-        ),
-      ),
-      ScannerDemo.gradientSweep => base.copyWith(
-        animation: ScannerAnimationConfig(
-          enabled: true,
-          style: ScannerAnimationStyle.gradientSweep,
-          color: accent,
-          bounce: false,
-          direction: ScannerLaserDirection.topToBottom,
-        ),
-      ),
-      ScannerDemo.cornerPulse => base.copyWith(
-        animation: ScannerAnimationConfig(
-          enabled: true,
-          style: ScannerAnimationStyle.cornerPulse,
-          color: accent,
-          glowRadius: 7,
-          duration: const Duration(milliseconds: 1100),
-        ),
-      ),
-      ScannerDemo.modeTransition => base.copyWith(
-        animation: ScannerAnimationConfig(
-          enabled: true,
-          style: ScannerAnimationStyle.breathing,
-          color: accent,
-        ),
-      ),
-      ScannerDemo.reducedMotion => base,
-      _ => base.copyWith(
-        animation: ScannerAnimationConfig(
-          enabled: true,
-          style: ScannerAnimationStyle.verticalLaser,
-          color: accent,
-        ),
-      ),
-    };
   }
 
-  ScannerMotionConfig _motion(Color accent) {
-    if (this == ScannerDemo.reducedMotion) return ScannerMotionConfig.none;
-    final premium = ScannerMotionConfig.premium(accent: accent);
-    return switch (this) {
-      ScannerDemo.premium || ScannerDemo.playground => premium,
-      ScannerDemo.detectionBoxes => premium.copyWith(
-        success: const ScannerSuccessAnimationConfig(),
-        focus: const ScannerFocusAnimationConfig(),
-      ),
-      ScannerDemo.tapToFocus => ScannerMotionConfig(
-        focus: ScannerFocusAnimationConfig(enabled: true, color: accent),
-      ),
-      ScannerDemo.resultSheet => ScannerMotionConfig(
-        success: ScannerSuccessAnimationConfig(enabled: true, color: accent),
-      ),
-      _ => const ScannerMotionConfig(),
-    };
-  }
+  ScannerMotionConfig _motion(Color accent) => switch (this) {
+    reducedMotion => ScannerMotionConfig.none,
+    premium || playground => ScannerMotionConfig.premium(accent: accent),
+    detectionBoxes => ScannerMotionConfig.premium(accent: accent).copyWith(
+      success: const ScannerSuccessAnimationConfig(),
+      focus: const ScannerFocusAnimationConfig(),
+    ),
+    tapToFocus => ScannerMotionConfig(
+      focus: ScannerFocusAnimationConfig(enabled: true, color: accent),
+    ),
+    resultSheet => ScannerMotionConfig(
+      success: ScannerSuccessAnimationConfig(enabled: true, color: accent),
+    ),
+    _ => const ScannerMotionConfig(),
+  };
 }
-
-/// Accent colour used by the demos unless the playground overrides it.
-const Color exampleAccent = Color(0xFF69F0AE);

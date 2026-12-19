@@ -18,7 +18,7 @@ class PlaygroundPage extends StatefulWidget {
 
 class _PlaygroundPageState extends State<PlaygroundPage> {
   static const List<(String, Color)> _accents = <(String, Color)>[
-    ('Mint', Color(0xFF69F0AE)),
+    ('Mint', exampleAccent),
     ('Cyan', Color(0xFF18FFFF)),
     ('Amber', Color(0xFFFFD54F)),
     ('Pink', Color(0xFFFF4081)),
@@ -40,19 +40,42 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
   ScannerOverlayShape _shape = ScannerOverlayShape.roundedRectangle;
   ScannerOverlayBorderStyle _borderStyle = ScannerOverlayBorderStyle.corners;
   ScannerDetectionBoxStyle _boxStyle = ScannerDetectionBoxStyle.rounded;
-  double _frameWidth = 280;
-  double _frameHeight = 230;
-  double _borderWidth = 3;
-  double _opacity = 0.62;
-  double _speed = 2.0;
-  double _glow = 8;
-  bool _bounce = false;
-  bool _detectionBoxes = true;
-  bool _focusReticle = true;
-  bool _successAnimation = true;
+  ScannerResult? _success;
+
+  /// Numeric knobs, keyed by label, so one slider builder covers them all.
+  final Map<String, double> _values = <String, double>{
+    'Speed (s)': 2,
+    'Glow': 8,
+    'Frame width': 280,
+    'Frame height': 230,
+    'Border width': 3,
+    'Dim opacity': 0.62,
+  };
+
+  /// Inclusive range for each entry of [_values].
+  static const Map<String, (double, double)> _ranges =
+      <String, (double, double)>{
+        'Speed (s)': (0.4, 5),
+        'Glow': (0, 20),
+        'Frame width': (140, 360),
+        'Frame height': (120, 360),
+        'Border width': (0, 10),
+        'Dim opacity': (0, 1),
+      };
+
+  /// On/off knobs, keyed by label, rendered as a row of filter chips.
+  final Map<String, bool> _flags = <String, bool>{
+    'Detection boxes': true,
+    'Focus reticle': true,
+    'Success burst': true,
+    'Bounce': false,
+  };
+
   bool _motionEnabled = true;
   bool _controlsExpanded = true;
-  ScannerResult? _success;
+
+  double _v(String key) => _values[key]!;
+  bool _f(String key) => _flags[key]!;
 
   @override
   void initState() {
@@ -63,27 +86,46 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
   }
 
   ScannerOverlayConfig get _overlay => ScannerOverlayConfig(
-    width: _frameWidth,
-    height: _frameHeight,
+    width: _v('Frame width'),
+    height: _v('Frame height'),
     shape: _shape,
     borderStyle: _borderStyle,
     borderColor: _accent,
-    borderWidth: _borderWidth,
-    opacity: _opacity,
+    borderWidth: _v('Border width'),
+    opacity: _v('Dim opacity'),
     cornerRadius: 20,
     cornerLength: 32,
     frameGlowColor: _accent,
-    frameGlowRadius: _glow,
+    frameGlowRadius: _v('Glow'),
     animation: ScannerAnimationConfig(
       enabled: _style != ScannerAnimationStyle.none,
       style: _style,
       color: _accent,
       direction: _direction,
-      bounce: _bounce,
-      duration: Duration(milliseconds: (_speed * 1000).round()),
-      glowRadius: _glow,
+      bounce: _f('Bounce'),
+      duration: Duration(milliseconds: (_v('Speed (s)') * 1000).round()),
+      glowRadius: _v('Glow'),
       trailExtent: _style == ScannerAnimationStyle.verticalLaser ? 44 : 0,
       sweepExtent: 70,
+    ),
+  );
+
+  ScannerMotionConfig get _motion => ScannerMotionConfig(
+    enabled: _motionEnabled,
+    detectionBox: ScannerDetectionBoxConfig(
+      enabled: _f('Detection boxes'),
+      style: _boxStyle,
+      color: _accent,
+      fillColor: _accent.withValues(alpha: 0.14),
+      glowRadius: _v('Glow') / 2,
+    ),
+    success: ScannerSuccessAnimationConfig(
+      enabled: _f('Success burst'),
+      color: _accent,
+    ),
+    focus: ScannerFocusAnimationConfig(
+      enabled: _f('Focus reticle'),
+      color: _accent,
     ),
   );
 
@@ -108,43 +150,25 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
       showControls: false,
       showInstructions: false,
       reducedMotion: _motionEnabled ? null : true,
-      builders: ScannerBuilders(
-        layoutBuilder: (context, controller, state) =>
-            _buildLayout(controller, state),
-      ),
+      builders: ScannerBuilders(layoutBuilder: _layout),
     ),
   );
 
-  Widget _buildLayout(
+  Widget _layout(
+    BuildContext context,
     FlexibleScannerController controller,
     ScannerState state,
   ) {
-    final motion = ScannerMotionConfig(
-      enabled: _motionEnabled,
-      detectionBox: ScannerDetectionBoxConfig(
-        enabled: _detectionBoxes,
-        style: _boxStyle,
-        color: _accent,
-        fillColor: _accent.withValues(alpha: 0.14),
-        glowRadius: _glow / 2,
-      ),
-      success: ScannerSuccessAnimationConfig(
-        enabled: _successAnimation,
-        color: _accent,
-      ),
-      focus: ScannerFocusAnimationConfig(
-        enabled: _focusReticle,
-        color: _accent,
-      ),
-    );
-    final active = motion.isActive(context);
+    final ScannerMotionConfig motion = _motion;
+    final bool active = motion.isActive(context);
+    final bool? reduced = active ? null : true;
 
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
         ScannerFocusReticle(
           config: motion.focus,
-          reducedMotion: active ? null : true,
+          reducedMotion: reduced,
           onFocusRequest: (point) => unawaited(
             controller.setFocusPoint(point).catchError((Object _) {}),
           ),
@@ -160,31 +184,30 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
         ScannerAnimatedOverlay(
           config: _overlay,
           transition: motion.transition,
-          reducedMotion: active ? null : true,
+          reducedMotion: reduced,
         ),
         ScannerSuccessAnimation(
           trigger: _success,
           config: motion.success,
-          reducedMotion: active ? null : true,
+          reducedMotion: reduced,
           onCompleted: () {
             if (mounted) setState(() => _success = null);
           },
         ),
-        Positioned(
-          left: 10,
-          right: 10,
-          bottom: 10,
-          child: _controlsExpanded
-              ? _ControlPanel(state: state, child: _controls())
-              : const SizedBox.shrink(),
-        ),
+        if (_controlsExpanded)
+          Positioned(
+            left: 10,
+            right: 10,
+            bottom: 10,
+            child: _ControlPanel(state: state, child: _controls()),
+          ),
       ],
     );
   }
 
   Widget _controls() => Column(
     mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.start,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: <Widget>[
       SwitchListTile(
         dense: true,
@@ -194,98 +217,52 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
         value: _motionEnabled,
         onChanged: (value) => setState(() => _motionEnabled = value),
       ),
-      _dropdown<ScannerAnimationStyle>(
+      _dropdown(
         'Overlay animation',
         _style,
         ScannerAnimationStyle.values,
-        (value) => setState(() => _style = value),
+        (v) => setState(() => _style = v),
       ),
-      _dropdown<ScannerLaserDirection>(
+      _dropdown(
         'Direction',
         _direction,
         ScannerLaserDirection.values,
-        (value) => setState(() => _direction = value),
+        (v) => setState(() => _direction = v),
       ),
-      _dropdown<ScannerOverlayShape>(
+      _dropdown(
         'Frame shape',
         _shape,
         ScannerOverlayShape.values
-            .where((shape) => shape != ScannerOverlayShape.custom)
+            .where((s) => s != ScannerOverlayShape.custom)
             .toList(),
-        (value) => setState(() => _shape = value),
+        (v) => setState(() => _shape = v),
       ),
-      _dropdown<ScannerOverlayBorderStyle>(
+      _dropdown(
         'Border style',
         _borderStyle,
         ScannerOverlayBorderStyle.values,
-        (value) => setState(() => _borderStyle = value),
+        (v) => setState(() => _borderStyle = v),
       ),
-      _dropdown<ScannerDetectionBoxStyle>(
+      _dropdown(
         'Detection box style',
         _boxStyle,
         ScannerDetectionBoxStyle.values,
-        (value) => setState(() => _boxStyle = value),
+        (v) => setState(() => _boxStyle = v),
       ),
-      _slider('Speed (s)', _speed, 0.4, 5, (v) => setState(() => _speed = v)),
-      _slider('Glow', _glow, 0, 20, (v) => setState(() => _glow = v)),
-      _slider(
-        'Frame width',
-        _frameWidth,
-        140,
-        360,
-        (v) => setState(() => _frameWidth = v),
-      ),
-      _slider(
-        'Frame height',
-        _frameHeight,
-        120,
-        360,
-        (v) => setState(() => _frameHeight = v),
-      ),
-      _slider(
-        'Border width',
-        _borderWidth,
-        0,
-        10,
-        (v) => setState(() => _borderWidth = v),
-      ),
-      _slider(
-        'Dim opacity',
-        _opacity,
-        0,
-        1,
-        (v) => setState(() => _opacity = v),
-      ),
+      for (final MapEntry<String, double> entry in _values.entries)
+        _slider(entry.key, entry.value),
       const SizedBox(height: 4),
       const Text('Accent colour'),
       const SizedBox(height: 6),
       Wrap(
         spacing: 8,
         children: <Widget>[
-          for (final (label, color) in _accents)
-            Tooltip(
-              message: label,
-              child: InkWell(
-                onTap: () => setState(() => _accent = color),
-                customBorder: const CircleBorder(),
-                child: Semantics(
-                  button: true,
-                  selected: _accent == color,
-                  label: '$label accent',
-                  child: Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: color,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: _accent == color ? Colors.white : Colors.white24,
-                        width: _accent == color ? 3 : 1,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+          for (final (String label, Color color) in _accents)
+            _AccentDot(
+              label: label,
+              color: color,
+              selected: _accent == color,
+              onTap: () => setState(() => _accent = color),
             ),
         ],
       ),
@@ -293,26 +270,12 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
       Wrap(
         spacing: 8,
         children: <Widget>[
-          FilterChip(
-            label: const Text('Detection boxes'),
-            selected: _detectionBoxes,
-            onSelected: (v) => setState(() => _detectionBoxes = v),
-          ),
-          FilterChip(
-            label: const Text('Focus reticle'),
-            selected: _focusReticle,
-            onSelected: (v) => setState(() => _focusReticle = v),
-          ),
-          FilterChip(
-            label: const Text('Success burst'),
-            selected: _successAnimation,
-            onSelected: (v) => setState(() => _successAnimation = v),
-          ),
-          FilterChip(
-            label: const Text('Bounce'),
-            selected: _bounce,
-            onSelected: (v) => setState(() => _bounce = v),
-          ),
+          for (final MapEntry<String, bool> entry in _flags.entries)
+            FilterChip(
+              label: Text(entry.key),
+              selected: entry.value,
+              onSelected: (v) => setState(() => _flags[entry.key] = v),
+            ),
         ],
       ),
     ],
@@ -323,53 +286,46 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
     T value,
     List<T> values,
     ValueChanged<T> onChanged,
-  ) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 2),
-    child: Row(
-      children: <Widget>[
-        SizedBox(width: 150, child: Text(label)),
-        Expanded(
-          child: DropdownButton<T>(
-            value: value,
-            isExpanded: true,
-            dropdownColor: const Color(0xFF151515),
-            style: const TextStyle(color: Colors.white),
-            items: <DropdownMenuItem<T>>[
-              for (final item in values)
-                DropdownMenuItem<T>(value: item, child: Text(item.name)),
-            ],
-            onChanged: (next) {
-              if (next != null) onChanged(next);
-            },
-          ),
-        ),
+  ) => _labelled(
+    label,
+    DropdownButton<T>(
+      value: value,
+      isExpanded: true,
+      dropdownColor: const Color(0xFF151515),
+      style: const TextStyle(color: Colors.white),
+      items: <DropdownMenuItem<T>>[
+        for (final T item in values)
+          DropdownMenuItem<T>(value: item, child: Text(item.name)),
       ],
+      onChanged: (next) {
+        if (next != null) onChanged(next);
+      },
     ),
   );
 
-  Widget _slider(
-    String label,
-    double value,
-    double min,
-    double max,
-    ValueChanged<double> onChanged,
-  ) => Row(
+  Widget _slider(String label, double value) {
+    final (double min, double max) = _ranges[label]!;
+    return _labelled(
+      label,
+      Slider(
+        min: min,
+        max: max,
+        value: value.clamp(min, max),
+        label: value.toStringAsFixed(1),
+        activeColor: _accent,
+        onChanged: (v) => setState(() => _values[label] = v),
+      ),
+      trailing: value.toStringAsFixed(1),
+    );
+  }
+
+  /// One control row: a fixed-width label, the control, and optional readout.
+  Widget _labelled(String label, Widget control, {String? trailing}) => Row(
     children: <Widget>[
       SizedBox(width: 150, child: Text(label)),
-      Expanded(
-        child: Slider(
-          min: min,
-          max: max,
-          value: value.clamp(min, max),
-          label: value.toStringAsFixed(1),
-          activeColor: _accent,
-          onChanged: onChanged,
-        ),
-      ),
-      SizedBox(
-        width: 40,
-        child: Text(value.toStringAsFixed(1), textAlign: TextAlign.end),
-      ),
+      Expanded(child: control),
+      if (trailing != null)
+        SizedBox(width: 40, child: Text(trailing, textAlign: TextAlign.end)),
     ],
   );
 
@@ -379,6 +335,47 @@ class _PlaygroundPageState extends State<PlaygroundPage> {
     unawaited(_controller.dispose());
     super.dispose();
   }
+}
+
+/// A tappable accent swatch.
+class _AccentDot extends StatelessWidget {
+  const _AccentDot({
+    required this.label,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: label,
+    child: InkWell(
+      onTap: onTap,
+      customBorder: const CircleBorder(),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: '$label accent',
+        child: Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: selected ? Colors.white : Colors.white24,
+              width: selected ? 3 : 1,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 /// Scrollable, translucent container for the playground controls.
