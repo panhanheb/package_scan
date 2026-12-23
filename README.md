@@ -33,7 +33,7 @@ stand-in, since the renderer that produces these has no camera.
 
 ```yaml
 dependencies:
-  mobileapp_scanner: ^0.1.3
+  mobileapp_scanner: ^0.1.4
 ```
 
 Then run `flutter pub get` and add the platform camera descriptions required by your app.

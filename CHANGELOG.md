@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.4
+
+Documentation only. No library code changed since `0.1.3`.
+
+### Added
+
+- Screenshots of the scanner UI, shown in the pub.dev gallery and the README,
+  rendered from the packaged widgets by `tool/generate_screenshots.dart`.
+
+### Fixed
+
+- The README install snippet named a version the package had not reached.
+
 ## 0.1.3
 
 Animated scanner UI. Everything new is additive and off by default, so an existing integration renders exactly as it did on `0.1.1`.
