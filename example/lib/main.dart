@@ -7,7 +7,6 @@ import 'src/theme.dart';
 void main() => runApp(const ScannerExampleApp());
 
 /// Entry point for the `mobileapp_scanner` example.
-///
 /// Every demo lives in `lib/src`. [ScannerExampleApp] only owns the theme mode,
 /// which the home page toggles between light and dark.
 class ScannerExampleApp extends StatefulWidget {

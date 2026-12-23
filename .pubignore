@@ -9,3 +9,4 @@ build/
 coverage/
 /pubspec.lock
 skills.md
+tool/

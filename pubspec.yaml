@@ -9,6 +9,16 @@ topics:
   - qr-code
   - scanner
 
+screenshots:
+  - description: Gradient sweep overlay with a glowing frame, live detection boxes, and the animated result panel.
+    path: screenshots/premium.png
+  - description: Classic bouncing laser line with a soft trail behind it.
+    path: screenshots/laser.png
+  - description: Pulsing corner marks that breathe and glow in place.
+    path: screenshots/corner-pulse.png
+  - description: Animated outlines drawn around every barcode in view.
+    path: screenshots/detection-boxes.png
+
 environment:
   sdk: '>=3.13.0 <4.0.0'
   flutter: '>=3.47.0'
