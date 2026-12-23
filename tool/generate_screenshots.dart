@@ -12,10 +12,12 @@
 // of the live camera instead.
 
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:qr/qr.dart';
 import 'package:mobileapp_scanner/mobileapp_scanner.dart';
 
 import '../test/support/fake_engine.dart';
@@ -233,76 +235,132 @@ Future<void> _loadSdkFonts() async {
 }
 
 /// Stands in for the camera feed, which a test binding cannot provide.
+///
+/// Approximates a phone pointed at a printed code on a desk: a lit surface,
+/// the card tilted away from the lens, a contact shadow under it, falloff
+/// toward the edges, and sensor grain over everything.
 class _StandInCamera extends StatelessWidget {
   const _StandInCamera();
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: <Color>[Color(0xFF2B3440), Color(0xFF11161C)],
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: <Widget>[
+      const DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            center: Alignment(-0.45, -0.75),
+            radius: 1.5,
+            colors: <Color>[
+              Color(0xFF55606E),
+              Color(0xFF2A313B),
+              Color(0xFF12161B),
+            ],
+            stops: <double>[0.0, 0.45, 1.0],
+          ),
+        ),
       ),
-    ),
-    child: Center(
-      child: CustomPaint(
-        size: const Size(128, 128),
-        painter: _QrGlyphPainter(),
+      Center(
+        child: Transform(
+          alignment: Alignment.center,
+          transform: Matrix4.identity()
+            ..setEntry(3, 2, 0.0014)
+            ..rotateX(0.20)
+            ..rotateY(-0.10)
+            ..rotateZ(-0.035),
+          child: Container(
+            padding: const EdgeInsets.all(11),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF6F4EF),
+              borderRadius: BorderRadius.circular(5),
+              boxShadow: const <BoxShadow>[
+                BoxShadow(
+                  color: Color(0xCC000000),
+                  blurRadius: 34,
+                  spreadRadius: -6,
+                  offset: Offset(6, 20),
+                ),
+              ],
+            ),
+            child: CustomPaint(
+              size: const Size(126, 126),
+              painter: _QrPainter(),
+            ),
+          ),
+        ),
       ),
-    ),
+      const IgnorePointer(child: CustomPaint(painter: _LensPainter())),
+    ],
   );
 }
 
-/// Draws a QR-like glyph so the scan window frames something recognizable.
-class _QrGlyphPainter extends CustomPainter {
-  static const int _columns = 21;
-  static const List<int> _rows = <int>[
-    0x1F47D1,
-    0x104451,
-    0x175D17,
-    0x104001,
-    0x1F5557,
-    0x000400,
-    0x1E71BD,
-    0x0A2C44,
-    0x11557D,
-    0x000A91,
-    0x1F4615,
-    0x105D71,
-    0x1750C5,
-    0x104745,
-    0x1F57D1,
-    0x104001,
-    0x1F47D1,
-    0x000000,
-    0x1E5D17,
-    0x0A4451,
-    0x1F47D1,
-  ];
+/// Paints a real, scannable QR code for the package's pub.dev page.
+class _QrPainter extends CustomPainter {
+  static final QrImage _image = QrImage(
+    QrCode.fromData(
+      data: 'https://pub.dev/packages/mobileapp_scanner',
+      errorCorrectLevel: QrErrorCorrectLevel.M,
+    ),
+  );
 
   @override
   void paint(Canvas canvas, Size size) {
-    final double cell = size.width / _columns;
-    canvas.drawRect(
-      Rect.fromLTWH(
-        -cell,
-        -cell,
-        size.width + cell * 2,
-        size.height + cell * 2,
-      ),
-      Paint()..color = const Color(0xFFFFFFFF),
-    );
-    final Paint paint = Paint()..color = const Color(0xFF101418);
-    for (int y = 0; y < _rows.length; y++) {
-      for (int x = 0; x < _columns; x++) {
-        if ((_rows[y] >> (_columns - 1 - x)) & 1 == 1) {
-          canvas.drawRect(Rect.fromLTWH(x * cell, y * cell, cell, cell), paint);
+    final int count = _image.moduleCount;
+    final double cell = size.width / count;
+    final Paint paint = Paint()..color = const Color(0xFF14181D);
+    for (int row = 0; row < count; row++) {
+      for (int col = 0; col < count; col++) {
+        if (_image.isDark(row, col)) {
+          // Overdraw a hair to avoid seams between modules.
+          canvas.drawRect(
+            Rect.fromLTWH(col * cell, row * cell, cell + 0.35, cell + 0.35),
+            paint,
+          );
         }
       }
     }
   }
 
   @override
-  bool shouldRepaint(_QrGlyphPainter oldDelegate) => false;
+  bool shouldRepaint(_QrPainter oldDelegate) => false;
+}
+
+/// Vignette and sensor grain, which sell the frame as a camera image.
+class _LensPainter extends CustomPainter {
+  const _LensPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Rect bounds = Offset.zero & size;
+    canvas.drawRect(
+      bounds,
+      Paint()
+        ..shader = const RadialGradient(
+          center: Alignment.center,
+          radius: 0.95,
+          colors: <Color>[
+            Color(0x00000000),
+            Color(0x00000000),
+            Color(0xB3000000),
+          ],
+          stops: <double>[0.0, 0.55, 1.0],
+        ).createShader(bounds),
+    );
+
+    // Seeded so successive runs produce identical files.
+    final Random random = Random(7);
+    final Paint grain = Paint();
+    for (int i = 0; i < 900; i++) {
+      final double x = random.nextDouble() * size.width;
+      final double y = random.nextDouble() * size.height;
+      final int alpha = 6 + random.nextInt(14);
+      grain.color = random.nextBool()
+          ? Color.fromARGB(alpha, 255, 255, 255)
+          : Color.fromARGB(alpha, 0, 0, 0);
+      canvas.drawCircle(Offset(x, y), random.nextDouble() * 0.9 + 0.3, grain);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LensPainter oldDelegate) => false;
 }

@@ -20,8 +20,9 @@ A Flutter package for QR code and barcode scanning with a replaceable camera eng
 | <img src="https://raw.githubusercontent.com/panhanheb/package_scan/main/screenshots/premium.png" width="180" alt="Gradient sweep overlay with a glowing frame and an animated result panel"> | <img src="https://raw.githubusercontent.com/panhanheb/package_scan/main/screenshots/laser.png" width="180" alt="Bouncing laser line with a soft trail"> | <img src="https://raw.githubusercontent.com/panhanheb/package_scan/main/screenshots/corner-pulse.png" width="180" alt="Corner marks that breathe and glow in place"> | <img src="https://raw.githubusercontent.com/panhanheb/package_scan/main/screenshots/detection-boxes.png" width="180" alt="Animated outlines around every barcode in view"> |
 
 Every overlay, animation, control, and result panel above is this package's own
-widgets, captured by `tool/generate_screenshots.dart`. The camera feed is a
-stand-in, since the renderer that produces these has no camera.
+widgets, captured by `tool/generate_screenshots.dart`. The code in frame is a
+real QR for this package's pub.dev page. The surface behind it is a stand-in,
+since the renderer that produces these has no camera.
 
 ## Requirements
 
@@ -33,7 +34,7 @@ stand-in, since the renderer that produces these has no camera.
 
 ```yaml
 dependencies:
-  mobileapp_scanner: ^0.1.4
+  mobileapp_scanner: ^0.1.5
 ```
 
 Then run `flutter pub get` and add the platform camera descriptions required by your app.

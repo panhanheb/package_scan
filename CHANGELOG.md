@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.5
+
+Documentation only. No library code changed since `0.1.3`.
+
+### Changed
+
+- The listing screenshots now frame a real, scannable QR code for this
+  package, rendered on a tilted card over a lit surface, instead of the flat
+  backdrop and decorative pattern the previous images used.
+
 ## 0.1.4
 
 Documentation only. No library code changed since `0.1.3`.
