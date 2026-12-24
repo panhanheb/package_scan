@@ -57,3 +57,48 @@ Select `ScannerResultPresentation.none`, `overlay`, `dialog`, or `bottomSheet`. 
 ## Theme
 
 `ScannerThemeData` sets primary and accent colours, success, error, and detection colours, overlay and control backgrounds, text style, icon size, control size, and control corner radius. The example animation playground updates the animation style and direction, frame shape, border style, detection box style, speed, glow, dimensions, dim opacity, and accent colour while the camera is active, and can disable all motion to preview the reduced-motion path.
+
+## Liquid Glass
+
+`ScannerThemeData.glass` is null by default, which keeps the flat chrome this
+package shipped before `0.2.0`. Assigning a `GlassTheme` re-renders the
+controls, status chips, instruction pill, and message panels as translucent,
+blurred surfaces:
+
+```dart
+FlexibleScanner(
+  theme: ScannerThemeData(
+    accentColor: const Color(0xFF69F0AE),
+    glass: const GlassTheme(blur: 22, opacity: 0.22, borderRadius: 28),
+  ),
+)
+```
+
+Pass `GlassBrightness.light` for glass over bright content, or
+`GlassBrightness.system` to follow the ambient `Theme`. `GlassTheme.resolve`
+returns the same `GlassColors` the packaged widgets use, so a custom builder
+can match them:
+
+```dart
+ScannerBuilders(
+  controlsBuilder: (context, controller, state) {
+    const theme = GlassTheme();
+    final colors = theme.resolve(context);
+    return GlassToolbar(
+      theme: theme,
+      children: <Widget>[
+        GlassIconButton(
+          icon: Icons.flashlight_on,
+          color: colors.foreground,
+          // Nested glass: no second blur pass over the bar's own.
+          theme: theme.copyWith(blur: 0, elevation: 0),
+          onPressed: controller.toggleTorch,
+        ),
+      ],
+    );
+  },
+)
+```
+
+Blur is the expensive part. Use `GlassTheme.performance()` on low-end devices,
+and blur a container rather than each of its children.

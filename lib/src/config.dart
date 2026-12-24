@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'animation.dart';
+import 'glass.dart';
 import 'models.dart';
 import 'overlay.dart';
 
@@ -57,6 +58,7 @@ class ScannerConfig {
     this.permissionHandler,
     this.imagePicker,
     this.autoCloseOnResult = false,
+    this.previewPickedImage = false,
     this.resultPresentation = ScannerResultPresentation.overlay,
   }) : assert(initialZoom >= 0 && initialZoom <= 1);
 
@@ -85,6 +87,12 @@ class ScannerConfig {
 
   /// Optional platform image picker. Return an image path or null if cancelled.
   final Future<String?> Function()? imagePicker;
+
+  /// Whether picking an image from the gallery opens a fullscreen glass
+  /// preview of it before the scan result is reported.
+  ///
+  /// Off by default, so the gallery flow behaves as it always has.
+  final bool previewPickedImage;
   final bool autoCloseOnResult;
   final ScannerResultPresentation resultPresentation;
 
@@ -107,6 +115,7 @@ class ScannerConfig {
     ScannerPermissionHandler? permissionHandler,
     Future<String?> Function()? imagePicker,
     bool? autoCloseOnResult,
+    bool? previewPickedImage,
     ScannerResultPresentation? resultPresentation,
     bool clearScanWindow = false,
     bool clearValidator = false,
@@ -134,6 +143,7 @@ class ScannerConfig {
         : permissionHandler ?? this.permissionHandler,
     imagePicker: clearImagePicker ? null : imagePicker ?? this.imagePicker,
     autoCloseOnResult: autoCloseOnResult ?? this.autoCloseOnResult,
+    previewPickedImage: previewPickedImage ?? this.previewPickedImage,
     resultPresentation: resultPresentation ?? this.resultPresentation,
   );
 }
@@ -153,6 +163,7 @@ class ScannerThemeData {
     this.errorColor = const Color(0xFFFF5252),
     this.detectionColor,
     this.controlBorderRadius = 32,
+    this.glass,
   });
 
   final Color primaryColor;
@@ -173,6 +184,14 @@ class ScannerThemeData {
   final Color? detectionColor;
   final double controlBorderRadius;
 
+  /// Liquid Glass styling for the packaged chrome: controls, status chips,
+  /// the instruction pill, and message panels.
+  ///
+  /// Null, the default, keeps the original flat surfaces, so upgrading does
+  /// not change how an existing integration looks. Set a [GlassTheme] to opt
+  /// in.
+  final GlassTheme? glass;
+
   ScannerThemeData copyWith({
     Color? primaryColor,
     Color? accentColor,
@@ -185,6 +204,8 @@ class ScannerThemeData {
     Color? errorColor,
     Color? detectionColor,
     double? controlBorderRadius,
+    GlassTheme? glass,
+    bool clearGlass = false,
   }) => ScannerThemeData(
     primaryColor: primaryColor ?? this.primaryColor,
     accentColor: accentColor ?? this.accentColor,
@@ -198,6 +219,7 @@ class ScannerThemeData {
     errorColor: errorColor ?? this.errorColor,
     detectionColor: detectionColor ?? this.detectionColor,
     controlBorderRadius: controlBorderRadius ?? this.controlBorderRadius,
+    glass: clearGlass ? null : glass ?? this.glass,
   );
 }
 
@@ -224,6 +246,10 @@ class ScannerLocalization {
     this.focus = 'Tap to focus the camera',
     this.detected = 'Code detected',
     this.resultTitle = 'Scan result',
+    this.imagePreview = 'Picked image',
+    this.imagePreviewEmpty = 'No image selected',
+    this.imagePreviewError = 'This image could not be opened.',
+    this.closePreview = 'Close preview',
   });
 
   final String title;
@@ -250,6 +276,16 @@ class ScannerLocalization {
   final String detected;
   final String resultTitle;
 
+  /// Title shown above the picked-image preview.
+  final String imagePreview;
+
+  /// Shown when the preview opens with no image.
+  final String imagePreviewEmpty;
+
+  /// Shown when the picked image cannot be decoded.
+  final String imagePreviewError;
+  final String closePreview;
+
   ScannerLocalization copyWith({
     String? title,
     String? instruction,
@@ -270,6 +306,10 @@ class ScannerLocalization {
     String? focus,
     String? detected,
     String? resultTitle,
+    String? imagePreview,
+    String? imagePreviewEmpty,
+    String? imagePreviewError,
+    String? closePreview,
   }) => ScannerLocalization(
     title: title ?? this.title,
     instruction: instruction ?? this.instruction,
@@ -290,5 +330,9 @@ class ScannerLocalization {
     focus: focus ?? this.focus,
     detected: detected ?? this.detected,
     resultTitle: resultTitle ?? this.resultTitle,
+    imagePreview: imagePreview ?? this.imagePreview,
+    imagePreviewEmpty: imagePreviewEmpty ?? this.imagePreviewEmpty,
+    imagePreviewError: imagePreviewError ?? this.imagePreviewError,
+    closePreview: closePreview ?? this.closePreview,
   );
 }

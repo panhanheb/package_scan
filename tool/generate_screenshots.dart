@@ -95,6 +95,31 @@ void main() {
   );
 
   _shot(
+    'glass',
+    'Liquid Glass chrome: translucent, blurred controls and result panel.',
+    const ScannerOverlayConfig(
+      cornerRadius: 22,
+      cornerLength: 34,
+      opacity: 0.55,
+      borderGradient: <Color>[Colors.white, _accent],
+      frameGlowColor: _accent,
+      frameGlowRadius: 8,
+      animation: ScannerAnimationConfig(
+        enabled: true,
+        style: ScannerAnimationStyle.gradientSweep,
+        color: _accent,
+        thickness: 2,
+        glowRadius: 7,
+        sweepExtent: 70,
+      ),
+    ),
+    motion: ScannerMotionConfig.premium(accent: _accent),
+    theme: const ScannerThemeData(glass: GlassTheme()),
+    detections: true,
+    advance: const Duration(milliseconds: 900),
+  );
+
+  _shot(
     'detection-boxes',
     'Animated outlines around every code in view.',
     const ScannerOverlayConfig(
@@ -123,6 +148,7 @@ void _shot(
   String description,
   ScannerOverlayConfig overlay, {
   ScannerMotionConfig motion = const ScannerMotionConfig(),
+  ScannerThemeData theme = const ScannerThemeData(),
   bool detections = false,
   bool multiple = false,
   Duration advance = Duration.zero,
@@ -150,6 +176,7 @@ void _shot(
         theme: ThemeData(fontFamily: 'Roboto'),
         home: FlexibleScannerView(
           showInstructions: false,
+          theme: theme,
           controller: controller,
           builders: ScannerBuilders(
             cameraBuilder: (context, engine, controller, constraints) =>

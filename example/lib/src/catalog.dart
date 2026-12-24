@@ -105,6 +105,18 @@ enum ScannerDemo {
     Icons.tune,
     _sweep,
   ),
+  glassScanner(
+    'Liquid Glass scanner',
+    'The packaged chrome rendered as translucent, blurred glass.',
+    Icons.blur_on,
+    _sweep,
+  ),
+  glassGallery(
+    'Glass component gallery',
+    'Every glass widget, the image preview, and live customization.',
+    Icons.widgets_outlined,
+    _still,
+  ),
   reducedMotion(
     'Reduced motion',
     'The same scanner with all animation '
@@ -123,7 +135,17 @@ enum ScannerDemo {
   final ScannerAnimationStyle style;
 
   /// Whether the demo renders its own layout instead of the packaged one.
-  bool get isCustomLayout => this == headless || this == playground;
+  bool get isCustomLayout =>
+      this == headless || this == playground || this == glassGallery;
+
+  /// Liquid Glass chrome for the packaged scanner, or null for the flat look.
+  ScannerThemeData themeFor({Color accent = exampleAccent}) => ScannerThemeData(
+    accentColor: accent,
+    successColor: accent,
+    detectionColor: accent,
+    controlBackgroundColor: const Color(0x99000000),
+    glass: this == glassScanner ? const GlassTheme() : null,
+  );
 
   /// The scanner configuration this demo starts with.
   ScannerConfig buildConfig({Color accent = exampleAccent}) => ScannerConfig(

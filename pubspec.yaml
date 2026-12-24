@@ -1,6 +1,6 @@
 name: mobileapp_scanner
 description: A fully customizable Flutter QR code and barcode scanner.
-version: 0.1.5
+version: 0.2.0
 repository: https://github.com/panhanheb/package_scan
 issue_tracker: https://github.com/panhanheb/package_scan/issues
 topics:
@@ -10,6 +10,8 @@ topics:
   - scanner
 
 screenshots:
+  - description: 'Liquid Glass chrome: translucent, blurred controls over the camera.'
+    path: screenshots/glass.png
   - description: Gradient sweep overlay with a glowing frame, live detection boxes, and the animated result panel.
     path: screenshots/premium.png
   - description: Classic bouncing laser line with a soft trail behind it.

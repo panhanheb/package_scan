@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'catalog.dart';
 import 'demo_page.dart';
+import 'glass_gallery_page.dart';
 import 'playground_page.dart';
 
 /// Lists every demo and hosts the light/dark theme switch.
@@ -22,9 +23,11 @@ class HomePage extends StatelessWidget {
   void _open(BuildContext context, ScannerDemo demo) {
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (_) => demo == ScannerDemo.playground
-            ? const PlaygroundPage()
-            : DemoPage(demo: demo),
+        builder: (_) => switch (demo) {
+          ScannerDemo.playground => const PlaygroundPage(),
+          ScannerDemo.glassGallery => const GlassGalleryPage(),
+          _ => DemoPage(demo: demo),
+        },
       ),
     );
   }

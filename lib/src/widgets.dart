@@ -6,8 +6,11 @@ import 'animation.dart';
 import 'config.dart';
 import 'controller.dart';
 import 'engine.dart';
+import 'glass.dart';
+import 'image_preview.dart';
 import 'models.dart';
 import 'overlay.dart';
+import 'platform_image.dart';
 
 typedef ScannerAppBarBuilder = PreferredSizeWidget Function(
   BuildContext context,
@@ -710,18 +713,67 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
     );
   }
 
-  Widget _messageCard(String message, {Color? color}) => Material(
-    color: color ?? widget.theme.controlBackgroundColor,
-    borderRadius: BorderRadius.circular(16),
-    child: Padding(
-      padding: const EdgeInsets.all(14),
-      child: Text(
-        message,
-        textAlign: TextAlign.center,
-        style: widget.theme.textStyle,
+  /// Glass for a surface already sitting inside another glass surface.
+  ///
+  /// Blur and shadow are dropped: a [BackdropFilter] inside a [BackdropFilter]
+  /// rasterizes the layer twice for no visible gain, and the tint alone reads
+  /// correctly against the bar behind it. Null when glass is not enabled.
+  GlassTheme? get _nestedGlass {
+    final GlassTheme? glass = widget.theme.glass;
+    if (glass == null) return null;
+    return glass.copyWith(blur: 0, elevation: 0, opacity: glass.opacity * 0.55);
+  }
+
+  /// A packaged chrome surface: glass when opted in, the original flat
+  /// container otherwise.
+  Widget _chrome({
+    required Widget child,
+    required double borderRadius,
+    required EdgeInsetsGeometry padding,
+    Key? key,
+  }) {
+    final GlassTheme? glass = widget.theme.glass;
+    if (glass != null) {
+      return GlassContainer(
+        key: key,
+        theme: glass,
+        borderRadius: borderRadius,
+        padding: padding,
+        child: child,
+      );
+    }
+    return DecoratedBox(
+      key: key,
+      decoration: BoxDecoration(
+        color: widget.theme.controlBackgroundColor,
+        borderRadius: BorderRadius.circular(borderRadius),
       ),
-    ),
-  );
+      child: Padding(padding: padding, child: child),
+    );
+  }
+
+  Widget _messageCard(String message, {Color? color}) {
+    final Widget label = Text(
+      message,
+      textAlign: TextAlign.center,
+      style: widget.theme.textStyle,
+    );
+    final GlassTheme? glass = widget.theme.glass;
+    // An explicit colour is a deliberate override, so it keeps the flat card.
+    if (glass != null && color == null) {
+      return GlassContainer(
+        theme: glass,
+        borderRadius: 16,
+        padding: const EdgeInsets.all(14),
+        child: label,
+      );
+    }
+    return Material(
+      color: color ?? widget.theme.controlBackgroundColor,
+      borderRadius: BorderRadius.circular(16),
+      child: Padding(padding: const EdgeInsets.all(14), child: label),
+    );
+  }
 
   Rect? _scanWindowFor(BoxConstraints constraints) {
     final overlay = _config.overlay;
@@ -758,20 +810,12 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
           label: widget.localization.instruction,
           hint: _config.motion.focus.enabled ? widget.localization.focus : null,
           child: ExcludeSemantics(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: widget.theme.controlBackgroundColor,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 9,
-                ),
-                child: Text(
-                  widget.localization.instruction,
-                  style: widget.theme.textStyle,
-                ),
+            child: _chrome(
+              borderRadius: 20,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+              child: Text(
+                widget.localization.instruction,
+                style: widget.theme.textStyle,
               ),
             ),
           ),
@@ -821,13 +865,10 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
   /// A status chip that fades and scales in as the scanner changes state.
   Widget _statusCard(ScannerState state, String message) {
     final transition = _config.motion.transition;
-    final card = Container(
+    final card = _chrome(
       key: ValueKey<ScannerState>(state),
+      borderRadius: 14,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-      decoration: BoxDecoration(
-        color: widget.theme.controlBackgroundColor,
-        borderRadius: BorderRadius.circular(14),
-      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
@@ -883,60 +924,57 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
       bottom: 8,
       child: ValueListenableBuilder<ScannerSnapshot>(
         valueListenable: _controller.snapshot,
-        builder: (context, snapshot, _) => Material(
-          color: widget.theme.controlBackgroundColor,
-          borderRadius: BorderRadius.circular(widget.theme.controlBorderRadius),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: <Widget>[
-                if (widget.builders.flashlight.visible)
-                  _flashlightControl(context, snapshot),
-                if (widget.builders.cameraSwitch.visible)
-                  _control(
-                    context,
-                    'cameraSwitch',
-                    widget.builders.cameraSwitch.copyWith(
-                      enabled: (snapshot.availableCameras ?? 0) > 1,
-                    ),
-                    Icons.cameraswitch,
-                    widget.localization.switchCamera,
-                    _switchCamera,
+        builder: (context, snapshot, _) => _chrome(
+          borderRadius: widget.theme.controlBorderRadius,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: <Widget>[
+              if (widget.builders.flashlight.visible)
+                _flashlightControl(context, snapshot),
+              if (widget.builders.cameraSwitch.visible)
+                _control(
+                  context,
+                  'cameraSwitch',
+                  widget.builders.cameraSwitch.copyWith(
+                    enabled: (snapshot.availableCameras ?? 0) > 1,
                   ),
-                if (snapshot.supportsImageAnalysis &&
-                    _config.imagePicker != null &&
-                    widget.builders.gallery.visible)
-                  _control(
-                    context,
-                    'gallery',
-                    widget.builders.gallery,
-                    Icons.photo_library,
-                    widget.localization.gallery,
-                    _pickImage,
-                  ),
-                if (snapshot.supportsZoom && widget.builders.zoom.visible)
-                  _zoomControl(context, snapshot),
-                if (widget.builders.manualEntry.visible)
-                  _control(
-                    context,
-                    'manualEntry',
-                    widget.builders.manualEntry,
-                    Icons.keyboard,
-                    widget.localization.manualEntry,
-                    _manualEntry,
-                  ),
-                if (widget.onClose != null && widget.builders.close.visible)
-                  _control(
-                    context,
-                    'close',
-                    widget.builders.close,
-                    Icons.close,
-                    widget.localization.close,
-                    widget.onClose!,
-                  ),
-              ],
-            ),
+                  Icons.cameraswitch,
+                  widget.localization.switchCamera,
+                  _switchCamera,
+                ),
+              if (snapshot.supportsImageAnalysis &&
+                  _config.imagePicker != null &&
+                  widget.builders.gallery.visible)
+                _control(
+                  context,
+                  'gallery',
+                  widget.builders.gallery,
+                  Icons.photo_library,
+                  widget.localization.gallery,
+                  _pickImage,
+                ),
+              if (snapshot.supportsZoom && widget.builders.zoom.visible)
+                _zoomControl(context, snapshot),
+              if (widget.builders.manualEntry.visible)
+                _control(
+                  context,
+                  'manualEntry',
+                  widget.builders.manualEntry,
+                  Icons.keyboard,
+                  widget.localization.manualEntry,
+                  _manualEntry,
+                ),
+              if (widget.onClose != null && widget.builders.close.visible)
+                _control(
+                  context,
+                  'close',
+                  widget.builders.close,
+                  Icons.close,
+                  widget.localization.close,
+                  widget.onClose!,
+                ),
+            ],
           ),
         ),
       ),
@@ -1050,15 +1088,27 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
         alignment:
             style.position?.resolve(Directionality.of(context)) ??
             Alignment.center,
-        child: IconButton(
-          tooltip: label,
-          onPressed: style.enabled ? action : null,
-          padding: style.padding,
-          iconSize: style.iconSize ?? widget.theme.iconSize,
-          color: style.color ?? widget.theme.primaryColor,
-          icon: Icon(style.icon ?? defaultIcon),
-          constraints: BoxConstraints.tightFor(width: size, height: size),
-        ),
+        child: _nestedGlass == null
+            ? IconButton(
+                tooltip: label,
+                onPressed: style.enabled ? action : null,
+                padding: style.padding,
+                iconSize: style.iconSize ?? widget.theme.iconSize,
+                color: style.color ?? widget.theme.primaryColor,
+                icon: Icon(style.icon ?? defaultIcon),
+                constraints: BoxConstraints.tightFor(width: size, height: size),
+              )
+            : GlassIconButton(
+                icon: style.icon ?? defaultIcon,
+                theme: _nestedGlass!,
+                onPressed: style.enabled ? action : null,
+                size: size,
+                iconSize: style.iconSize ?? widget.theme.iconSize,
+                color: style.color,
+                tooltip: label,
+                semanticLabel: label,
+                reducedMotion: widget.reducedMotion,
+              ),
       ),
     );
   }
@@ -1100,6 +1150,20 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
     try {
       final path = await picker();
       if (path == null || path.isEmpty) return;
+      if (_config.previewPickedImage && mounted) {
+        await GlassImagePreview.show(
+          context,
+          image: scannerImageFromPath(path),
+          theme: widget.theme.glass ?? const GlassTheme(),
+          title: widget.localization.imagePreview,
+          heroTag: path,
+          closeTooltip: widget.localization.closePreview,
+          emptyLabel: widget.localization.imagePreviewEmpty,
+          errorLabel: widget.localization.imagePreviewError,
+          reducedMotion: widget.reducedMotion,
+        );
+        if (!mounted) return;
+      }
       final results = await _controller.scanImage(path);
       if (mounted && results.isEmpty) {
         setState(() => _showEmptyResult = true);

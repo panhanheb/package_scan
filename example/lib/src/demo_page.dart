@@ -64,12 +64,7 @@ class _DemoPageState extends State<DemoPage> {
   Widget build(BuildContext context) => FlexibleScanner(
     controller: _controller,
     title: widget.demo.title,
-    theme: const ScannerThemeData(
-      accentColor: exampleAccent,
-      successColor: exampleAccent,
-      detectionColor: exampleAccent,
-      controlBackgroundColor: Color(0x99000000),
-    ),
+    theme: widget.demo.themeFor(),
     localization: const ScannerLocalization(
       instruction: 'Hold a code inside the frame',
     ),

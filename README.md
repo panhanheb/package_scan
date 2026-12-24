@@ -8,6 +8,8 @@ A Flutter package for QR code and barcode scanning with a replaceable camera eng
 - Single or continuous delivery, multiple detections, duplicate suppression, cooldowns, and asynchronous validation.
 - Camera switching, torch, zoom, gallery image analysis, manual code entry, pause and resume.
 - Animated laser, gradient sweep, pulsing border, and glowing corner overlays drawn with `CustomPainter`, plus detection bounding boxes, success animations, camera focus reticles, animated torch controls, morphing mode transitions, and animated result sheets.
+- Opt-in Liquid Glass chrome: translucent blurred surfaces, gradient hairline borders, spring button presses, and haptics, through `ScannerThemeData.glass`.
+- Fullscreen image preview with pinch-to-zoom, pan, and Hero transitions for gallery scans.
 - Replace the whole scanner layout or build individual camera, overlay, control, message, app bar, animation, detection, success, and result widgets.
 - Reduced-motion support, semantic labels on every control, and per-layer repaint boundaries.
 - Headless controller and engine APIs with observable state and a result stream.
@@ -34,7 +36,7 @@ since the renderer that produces these has no camera.
 
 ```yaml
 dependencies:
-  mobileapp_scanner: ^0.1.5
+  mobileapp_scanner: ^0.2.0
 ```
 
 Then run `flutter pub get` and add the platform camera descriptions required by your app.
@@ -138,6 +140,102 @@ Corners arrive in camera-input coordinates. `ScannerPreviewTransform.fit` maps t
 - `ScannerMotionConfig.none` and `ScannerMotionConfig(enabled: false)` disable all motion while keeping the layout.
 - Animated layers each sit in their own `RepaintBoundary`, painters implement `shouldRepaint` against value-equal configurations, and all scanner painters opt out of hit testing so the overlay never swallows a tap aimed at the preview.
 - Controls carry semantic labels and toggle state; the torch button reports `isToggled`, and the success animation is announced as a live region.
+
+## Liquid Glass
+
+Glass is opt-in. `ScannerThemeData.glass` is null by default, so upgrading does
+not change how an existing scanner looks. Set a `GlassTheme` to turn the
+packaged chrome — controls, status chips, the instruction pill, and message
+panels — into translucent, blurred surfaces:
+
+```dart
+FlexibleScanner(
+  theme: const ScannerThemeData(glass: GlassTheme()),
+)
+```
+
+`GlassTheme` controls the whole look, and every field has a default:
+
+```dart
+const GlassTheme(
+  blur: 18,                              // backdrop blur sigma; 0 skips it
+  opacity: 0.18,                         // tint opacity over the blur
+  borderRadius: 24,
+  borderWidth: 1,                        // gradient hairline; 0 removes it
+  elevation: 18,                         // drop shadow; 0 removes it
+  brightness: GlassBrightness.dark,      // or .light, or .system
+  haptics: true,                         // light impact on button press
+  pressScale: 0.94,                      // spring target while held
+);
+```
+
+Three presets cover the common cases: `GlassTheme.dark()` for glass over a
+camera, `GlassTheme.light()` for glass over bright content, and
+`GlassTheme.performance()`, which drops the blur and leans on opacity instead.
+
+### Components
+
+The glass widgets are usable on their own, with or without the scanner:
+
+| Widget | Purpose |
+| --- | --- |
+| `GlassContainer` | A blurred, tinted surface with a gradient hairline border |
+| `GlassButton` | A glass pill with a label, optional icon, and spring press |
+| `GlassIconButton` | A circular glass icon button |
+| `GlassToolbar` | A floating bar that groups controls |
+| `GlassLoadingIndicator` | A glass puck holding a spinner and a label |
+
+`GlassTheme.resolve(context)` returns the `GlassColors` the package itself
+uses, so a custom surface can match the packaged ones exactly.
+
+### Cost of blur
+
+Each `BackdropFilter` forces the layer beneath it to be rasterized, so blur is
+the expensive part of this design. The package keeps that in hand:
+
+- Every glass surface sits behind a `RepaintBoundary`.
+- `blur: 0` skips the `BackdropFilter` entirely rather than blurring by zero.
+- Controls inside the packaged glass toolbar reuse the bar's tint without a
+  second backdrop pass, so one blur covers the whole bar.
+
+Follow the same rule in your own layouts: blur the container, not each child.
+
+## Image preview
+
+`AnimatedImageSwitcher` crossfades between any two `ImageProvider`s and keeps
+the source aspect ratio, with builders for the empty, loading, and error
+states:
+
+```dart
+AnimatedImageSwitcher(
+  image: picked,                      // null shows emptyBuilder
+  heroTag: path,
+  emptyBuilder: (context) => const Text('No image picked yet'),
+)
+```
+
+`GlassImagePreview` opens an image fullscreen with pinch-to-zoom, pan, a `Hero`
+transition, and a glass action toolbar:
+
+```dart
+await GlassImagePreview.show(
+  context,
+  image: scannerImageFromPath(path),
+  title: 'Picked image',
+  heroTag: path,
+);
+```
+
+`scannerImageFromPath` resolves a picker path on every supported platform: a
+file image on mobile and desktop, an object URL on the web.
+
+To show that preview automatically when someone scans from the gallery, set
+`previewPickedImage`. It is off by default, so the gallery flow is unchanged
+unless you ask for it:
+
+```dart
+const ScannerConfig(previewPickedImage: true)
+```
 
 ## Custom UI
 

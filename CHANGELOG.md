@@ -1,5 +1,49 @@
 # Changelog
 
+## 0.2.0
+
+Liquid Glass UI. Everything new is additive and opt-in, so an existing
+integration renders exactly as it did on `0.1.5`.
+
+### Added
+
+- `GlassTheme`, describing a translucent surface: backdrop blur, tint opacity,
+  gradient hairline border, corner radius, shadow, haptics, and the press
+  spring. `GlassTheme.dark()`, `GlassTheme.light()`, and
+  `GlassTheme.performance()` are presets; the last drops the blur entirely for
+  low-end devices.
+- `GlassColors` and `GlassTheme.resolve`, for drawing custom surfaces that
+  match the packaged ones. `GlassBrightness.system` follows the ambient theme.
+- `GlassContainer`, `GlassButton`, `GlassIconButton`, `GlassToolbar`, and
+  `GlassLoadingIndicator`.
+- `ScannerThemeData.glass`. Null by default, which keeps the original flat
+  chrome. Set a `GlassTheme` to render the controls, status chips, instruction
+  pill, and message panels as glass.
+- `AnimatedImageSwitcher`, which crossfades between any `ImageProvider` and
+  preserves the source aspect ratio, with empty, loading, and error builders.
+- `GlassImagePreview` and `GlassImagePreview.show`, a fullscreen viewer with
+  pinch-to-zoom, pan, `Hero` entry, and a glass action toolbar.
+- `ScannerConfig.previewPickedImage`, off by default. When set, picking a
+  gallery image opens the fullscreen preview before the scan runs.
+- `scannerImageFromPath`, which resolves a picker path to an `ImageProvider`
+  on every platform the package supports, including the web.
+- `ScannerLocalization.imagePreview`, `imagePreviewEmpty`, `imagePreviewError`,
+  and `closePreview`.
+- `AnimatedScannerOverlay`, an alias for `ScannerAnimatedOverlay`.
+
+### Performance
+
+- Every glass surface sits behind a `RepaintBoundary`, and the `BackdropFilter`
+  is skipped when `GlassTheme.blur` is zero.
+- Controls inside the glass toolbar reuse the bar's tint without a second
+  backdrop pass, so one blur covers the whole bar.
+
+### Accessibility
+
+- Glass buttons expose button semantics and keep their labels.
+- Press springs and image crossfades are suppressed when the platform asks for
+  reduced motion, or when `reducedMotion` is passed explicitly.
+
 ## 0.1.5
 
 Documentation only. No library code changed since `0.1.3`.
