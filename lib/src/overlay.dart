@@ -65,12 +65,16 @@ class ScannerOverlayConfig {
     this.borderGradient,
     this.frameGlowColor,
     this.frameGlowRadius = 0,
+    this.dashLength = 0,
+    this.dashGap = 6,
   }) : assert(width > 0),
        assert(height > 0),
        assert(borderWidth >= 0),
        assert(cornerRadius >= 0),
        assert(cornerLength >= 0),
        assert(frameGlowRadius >= 0),
+       assert(dashLength >= 0),
+       assert(dashGap >= 0),
        assert(opacity >= 0 && opacity <= 1);
 
   final bool enabled;
@@ -97,6 +101,14 @@ class ScannerOverlayConfig {
   /// Blur sigma of the frame glow. Zero disables the glow.
   final double frameGlowRadius;
 
+  /// Length of each dash along the frame. Zero draws an unbroken line.
+  ///
+  /// Applies to the corner marks and to the full border alike.
+  final double dashLength;
+
+  /// Gap between dashes. Ignored while [dashLength] is zero.
+  final double dashGap;
+
   ScannerOverlayConfig copyWith({
     bool? enabled,
     double? width,
@@ -114,6 +126,8 @@ class ScannerOverlayConfig {
     List<Color>? borderGradient,
     Color? frameGlowColor,
     double? frameGlowRadius,
+    double? dashLength,
+    double? dashGap,
     bool clearBorderGradient = false,
     bool clearFrameGlowColor = false,
   }) => ScannerOverlayConfig(
@@ -137,6 +151,8 @@ class ScannerOverlayConfig {
         ? null
         : frameGlowColor ?? this.frameGlowColor,
     frameGlowRadius: frameGlowRadius ?? this.frameGlowRadius,
+    dashLength: dashLength ?? this.dashLength,
+    dashGap: dashGap ?? this.dashGap,
   );
 
   /// Interpolate two overlay configurations.
@@ -173,6 +189,8 @@ class ScannerOverlayConfig {
         t,
       ),
       frameGlowRadius: ui.lerpDouble(a.frameGlowRadius, b.frameGlowRadius, t)!,
+      dashLength: ui.lerpDouble(a.dashLength, b.dashLength, t)!,
+      dashGap: ui.lerpDouble(a.dashGap, b.dashGap, t)!,
     );
   }
 
@@ -195,7 +213,9 @@ class ScannerOverlayConfig {
           other.animation == animation &&
           listEquals(other.borderGradient, borderGradient) &&
           other.frameGlowColor == frameGlowColor &&
-          other.frameGlowRadius == frameGlowRadius;
+          other.frameGlowRadius == frameGlowRadius &&
+          other.dashLength == dashLength &&
+          other.dashGap == dashGap;
 
   @override
   int get hashCode => Object.hash(
@@ -215,6 +235,8 @@ class ScannerOverlayConfig {
     borderGradient == null ? null : Object.hashAll(borderGradient!),
     frameGlowColor,
     frameGlowRadius,
+    dashLength,
+    dashGap,
   );
 }
 
@@ -593,7 +615,7 @@ class ScannerOverlayPainter extends CustomPainter {
         config.shape == ScannerOverlayShape.circle ||
         config.shape == ScannerOverlayShape.custom) {
       if (scale == 1) {
-        canvas.drawPath(opening, paint);
+        canvas.drawPath(_dashed(opening), paint);
         return;
       }
       canvas
@@ -601,7 +623,7 @@ class ScannerOverlayPainter extends CustomPainter {
         ..translate(rect.center.dx, rect.center.dy)
         ..scale(scale)
         ..translate(-rect.center.dx, -rect.center.dy)
-        ..drawPath(opening, paint)
+        ..drawPath(_dashed(opening), paint)
         ..restore();
       return;
     }
@@ -614,8 +636,29 @@ class ScannerOverlayPainter extends CustomPainter {
       );
     }
     for (final path in _cornerPaths(rect, length)) {
-      canvas.drawPath(path, paint);
+      canvas.drawPath(_dashed(path), paint);
     }
+  }
+
+  /// Breaks [source] into dashes when [ScannerOverlayConfig.dashLength] is set.
+  ///
+  /// Returns the path untouched otherwise, so the common solid case does not
+  /// pay for path metrics on every frame.
+  Path _dashed(Path source) {
+    final double dash = config.dashLength;
+    if (dash <= 0) return source;
+    final double gap = config.dashGap;
+    final Path result = Path();
+    for (final ui.PathMetric metric in source.computeMetrics()) {
+      double start = 0;
+      while (start < metric.length) {
+        final double end = math.min(start + dash, metric.length);
+        result.addPath(metric.extractPath(start, end), Offset.zero);
+        // A zero gap would never advance past the dash, so step by a dash.
+        start = end + (gap > 0 ? gap : dash);
+      }
+    }
+    return result;
   }
 
   List<Path> _cornerPaths(Rect rect, double length) => <Path>[
@@ -808,7 +851,7 @@ class ScannerOverlayPainter extends CustomPainter {
         animation.glowRadius > 0 ? animation.glowRadius : 4,
       );
     for (final path in _cornerPaths(rect, length)) {
-      canvas.drawPath(path, paint);
+      canvas.drawPath(_dashed(path), paint);
     }
   }
 

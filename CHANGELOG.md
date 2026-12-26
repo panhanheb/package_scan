@@ -1,5 +1,63 @@
 # Changelog
 
+## 0.3.0
+
+Camera-app capture chrome, in glass.
+
+### Added
+
+- `GlassSegmentedControl`, a pill of mutually exclusive modes with an
+  animated selection and per-item semantics.
+- `GlassShutterButton`, the round capture button, with the shared press
+  spring and haptics.
+- `GlassCaptureBar`, which centres the shutter between two actions of your
+  choosing. The nested shutter drops its blur rather than forcing a second
+  backdrop pass.
+- `ScannerOverlayConfig.dashLength` and `dashGap`, for a dashed scan frame.
+  Both the corner marks and the full border honour them, and `0` keeps the
+  unbroken line, so existing overlays are untouched.
+- The screenshot generator reads a real photograph from `tool/backdrops/` and
+  uses it as the camera feed. With no file there it falls back to the drawn
+  scene. See `tool/backdrops/README.md`.
+
+### Removed
+
+- The pub.dev screenshot gallery. `screenshots/` and the `screenshots:` entries
+  in `pubspec.yaml` are gone, which takes the published archive from 4 MB to
+  160 KB. `tool/generate_screenshots.dart` still renders them, so the gallery
+  can be restored by running it and listing the files again.
+
+### Fixed
+
+- `GlassSegmentedControl` builds its labels from the theme rather than the
+  inherited `DefaultTextStyle`. A glass surface need not sit under a
+  `Material`, and without one the inherited style is
+  `DefaultTextStyle.fallback`.
+
+## 0.2.1
+
+Fixes two readability bugs in the result panel, and makes the listing
+screenshots look like a photograph rather than a drawing.
+
+### Fixed
+
+- Text on a glass surface no longer falls back to `DefaultTextStyle.fallback`.
+  A glass surface is not a `Material`, so it installs no default text style of
+  its own; any text that did not set a size painted oversized glyphs under a
+  yellow double underline.
+- The result panel takes its colour from `ScannerThemeData.textStyle` rather
+  than the ambient `Theme`. The panel is dark by default, so an application
+  with a light theme painted near-black text on it.
+
+### Changed
+
+- The result panel renders as glass when `ScannerThemeData.glass` is set,
+  matching the instruction card, status card, and toolbar.
+- The screenshot generator lights its scene: a far wall thrown out of focus,
+  a lit timber surface, a key light, and a sheen across the near edge. A glass
+  panel shows what sits behind it, so the previous near-black frame blurred to
+  near-black and the effect was invisible.
+
 ## 0.2.0
 
 Liquid Glass UI. Everything new is additive and opt-in, so an existing

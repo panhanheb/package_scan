@@ -264,5 +264,49 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.runAsync(controller.dispose);
     });
+
+    testWidgets('gives glass surfaces a real text style', (tester) async {
+      // A glass surface is not Material, so it installs no DefaultTextStyle of
+      // its own. Without one, any text that does not set a size falls back to
+      // DefaultTextStyle.fallback and paints oversized glyphs under a yellow
+      // double underline.
+      final engine = FakeScannerEngine();
+      final controller = FlexibleScannerController(
+        config: const ScannerConfig(autoStart: false),
+        engine: engine,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: FlexibleScannerView(
+              controller: controller,
+              theme: const ScannerThemeData(glass: GlassTheme()),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final Iterable<DefaultTextStyle> styles = tester
+          .widgetList<DefaultTextStyle>(
+            find.descendant(
+              of: find.byType(GlassContainer).first,
+              matching: find.byType(DefaultTextStyle),
+            ),
+          );
+
+      expect(styles, isNotEmpty);
+      final DefaultTextStyle style = styles.first;
+      expect(style.style.fontSize, isNotNull);
+      expect(style.style.color, isNotNull);
+      expect(
+        style.style.decoration ?? TextDecoration.none,
+        TextDecoration.none,
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(controller.dispose);
+    });
   });
 }

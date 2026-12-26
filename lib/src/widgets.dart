@@ -517,16 +517,21 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
   Widget _resultWidget(ScannerResult result) {
     final builder = widget.builders.resultBuilder;
     if (builder != null) return builder(context, _controller, result);
+    // Colour comes from the scanner theme, not the ambient Material theme.
+    // The panel is dark by default, so inheriting a light application's
+    // near-black body text would leave the result unreadable.
+    final TextStyle base = widget.theme.textStyle;
+    final TextStyle title =
+        (Theme.of(context).textTheme.titleMedium ??
+                const TextStyle(fontSize: 16, fontWeight: FontWeight.w500))
+            .merge(base);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(
-          widget.localization.success,
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
+        Text(widget.localization.success, style: title),
         const SizedBox(height: 8),
-        SelectableText(result.value),
+        SelectableText(result.value, style: base),
       ],
     );
   }
@@ -676,14 +681,22 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
       );
       key = 'invalid';
     } else if (_showResult && last != null) {
-      panel = Material(
-        color: widget.theme.controlBackgroundColor,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: _resultWidget(last),
-        ),
-      );
+      final GlassTheme? glass = widget.theme.glass;
+      panel = glass != null
+          ? GlassContainer(
+              theme: glass,
+              borderRadius: 16,
+              padding: const EdgeInsets.all(14),
+              child: _glassText(_resultWidget(last)),
+            )
+          : Material(
+              color: widget.theme.controlBackgroundColor,
+              borderRadius: BorderRadius.circular(16),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: _resultWidget(last),
+              ),
+            );
       key = 'result:${last.timestamp.microsecondsSinceEpoch}';
     }
 
@@ -724,6 +737,20 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
     return glass.copyWith(blur: 0, elevation: 0, opacity: glass.opacity * 0.55);
   }
 
+  /// Supplies a concrete text style to a surface that is not [Material].
+  ///
+  /// A [Material] ancestor is what normally installs a [DefaultTextStyle].
+  /// Glass surfaces are plain painted boxes, so text inside one would fall
+  /// back to [DefaultTextStyle.fallback] and paint oversized glyphs with a
+  /// yellow double underline wherever a style does not set a size.
+  Widget _glassText(Widget child) => DefaultTextStyle(
+    style:
+        (Theme.of(context).textTheme.bodyMedium ??
+                const TextStyle(fontSize: 14))
+            .merge(widget.theme.textStyle),
+    child: child,
+  );
+
   /// A packaged chrome surface: glass when opted in, the original flat
   /// container otherwise.
   Widget _chrome({
@@ -739,7 +766,7 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
         theme: glass,
         borderRadius: borderRadius,
         padding: padding,
-        child: child,
+        child: _glassText(child),
       );
     }
     return DecoratedBox(
@@ -765,7 +792,7 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
         theme: glass,
         borderRadius: 16,
         padding: const EdgeInsets.all(14),
-        child: label,
+        child: _glassText(label),
       );
     }
     return Material(

@@ -102,3 +102,68 @@ ScannerBuilders(
 
 Blur is the expensive part. Use `GlassTheme.performance()` on low-end devices,
 and blur a container rather than each of its children.
+
+## Capture chrome
+
+Three widgets build the capture surface of a camera app. They are standalone:
+compose them over `FlexibleScannerView` with `showControls: false`.
+
+```dart
+Stack(
+  children: <Widget>[
+    Positioned.fill(
+      child: FlexibleScannerView(
+        controller: controller,
+        showControls: false,
+        theme: const ScannerThemeData(
+          glass: GlassTheme.light(),
+          textStyle: TextStyle(color: Color(0xFF11161C)),
+          // A dashed frame, as a camera app draws it.
+          // overlay lives in ScannerConfig, see below.
+        ),
+      ),
+    ),
+    Positioned(
+      left: 0,
+      right: 0,
+      bottom: 30,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          GlassSegmentedControl(
+            items: const <String>['Barcode', 'Product', 'Label'],
+            selectedIndex: mode,
+            theme: const GlassTheme.light(),
+            onChanged: (int index) => setState(() => mode = index),
+          ),
+          const SizedBox(height: 18),
+          GlassCaptureBar(
+            theme: const GlassTheme.light(),
+            onCapture: controller.captureImage,
+            leading: const Icon(Icons.photo_library_outlined),
+            trailing: const Icon(Icons.qr_code_2),
+          ),
+        ],
+      ),
+    ),
+  ],
+)
+```
+
+`GlassCaptureBar` reserves equal width on both sides, so the shutter stays
+centred whatever the actions are. Pass `null` for either side.
+
+### Dashed scan frame
+
+```dart
+ScannerConfig(
+  overlay: ScannerOverlayConfig(
+    dashLength: 9,
+    dashGap: 7,
+    cornerLength: 46,
+  ),
+)
+```
+
+`dashLength: 0` is the default and draws an unbroken line. The dash applies
+to the corner marks and to `ScannerOverlayBorderStyle.full` alike.

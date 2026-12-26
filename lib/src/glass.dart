@@ -640,3 +640,261 @@ class GlassLoadingIndicator extends StatelessWidget {
     );
   }
 }
+
+/// A pill of mutually exclusive choices, rendered on one glass surface.
+///
+/// Mirrors the mode switcher a camera app puts above the shutter: the
+/// selected item sits in a raised pill, the rest recede.
+class GlassSegmentedControl extends StatelessWidget {
+  const GlassSegmentedControl({
+    required this.items,
+    required this.selectedIndex,
+    this.onChanged,
+    this.theme = const GlassTheme(),
+    this.duration = const Duration(milliseconds: 220),
+    this.curve = Curves.easeOutCubic,
+    this.textStyle,
+    this.reducedMotion,
+    super.key,
+    // No assert on items.length or selectedIndex against it: reading
+    // List.length is not a constant expression, and that would cost every
+    // caller the ability to build this control as a const.
+    // No assert on the duration band either: comparing Durations is not a
+    // constant expression. Keep [duration] within 150-400ms, as the rest of
+    // the package's motion does.
+  }) : assert(selectedIndex >= 0);
+
+  final List<String> items;
+  final int selectedIndex;
+  final ValueChanged<int>? onChanged;
+  final GlassTheme theme;
+  final Duration duration;
+  final Curve curve;
+
+  /// Base style for the labels. Size and weight are kept; the colour is
+  /// driven by selection.
+  final TextStyle? textStyle;
+  final bool? reducedMotion;
+
+  @override
+  Widget build(BuildContext context) {
+    final GlassColors colors = theme.resolve(context);
+    final bool animate = !scannerReducedMotion(
+      context,
+      override: reducedMotion,
+    );
+    final Duration effective = animate ? duration : Duration.zero;
+
+    // A dark foreground means the surface itself is light, so the selected
+    // pill has to be lighter than the bar rather than darker.
+    final bool onLight = colors.foreground.computeLuminance() < 0.5;
+    final Color selectedFill = onLight
+        ? const Color(0xFFFFFFFF).withValues(alpha: 0.82)
+        : const Color(0xFFFFFFFF).withValues(alpha: 0.18);
+
+    // Built from the theme, not the inherited DefaultTextStyle: a glass
+    // surface need not sit under a Material, and without one the inherited
+    // style is DefaultTextStyle.fallback, which paints oversized glyphs.
+    final TextStyle base =
+        (Theme.of(context).textTheme.bodyMedium ?? const TextStyle())
+            .merge(
+              textStyle ??
+                  const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+            )
+            .copyWith(decoration: TextDecoration.none);
+
+    return GlassContainer(
+      theme: theme,
+      borderRadius: 28,
+      padding: const EdgeInsets.all(4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          for (int index = 0; index < items.length; index++)
+            _item(index, colors, selectedFill, effective, base),
+        ],
+      ),
+    );
+  }
+
+  Widget _item(
+    int index,
+    GlassColors colors,
+    Color selectedFill,
+    Duration duration,
+    TextStyle base,
+  ) {
+    final bool selected = index == selectedIndex;
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: items[index],
+      child: ExcludeSemantics(
+        child: _PressSpring(
+          theme: theme,
+          onPressed: onChanged == null ? null : () => onChanged!(index),
+          reducedMotion: reducedMotion,
+          child: AnimatedContainer(
+            duration: duration,
+            curve: curve,
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+            decoration: BoxDecoration(
+              color: selected ? selectedFill : const Color(0x00000000),
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: AnimatedDefaultTextStyle(
+              duration: duration,
+              curve: curve,
+              style: base.copyWith(
+                color: colors.foreground.withValues(alpha: selected ? 1 : 0.62),
+                fontWeight: selected ? FontWeight.w600 : base.fontWeight,
+              ),
+              child: Text(items[index]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The round capture button of a camera app: a ring with a filled core.
+class GlassShutterButton extends StatelessWidget {
+  const GlassShutterButton({
+    this.onPressed,
+    this.theme = const GlassTheme(),
+    this.size = 72,
+    this.color,
+    this.semanticLabel,
+    this.reducedMotion,
+    super.key,
+  }) : assert(size > 0);
+
+  final VoidCallback? onPressed;
+  final GlassTheme theme;
+  final double size;
+
+  /// Colour of the ring and the core. Defaults to the glass foreground.
+  final Color? color;
+  final String? semanticLabel;
+  final bool? reducedMotion;
+
+  @override
+  Widget build(BuildContext context) {
+    final GlassColors colors = theme.resolve(context);
+    final bool enabled = onPressed != null;
+    final Color base = (color ?? colors.foreground).withValues(
+      alpha: enabled ? 1 : 0.38,
+    );
+
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: semanticLabel,
+      child: ExcludeSemantics(
+        child: _PressSpring(
+          theme: theme,
+          onPressed: onPressed,
+          reducedMotion: reducedMotion,
+          child: RepaintBoundary(
+            child: CustomPaint(
+              size: Size.square(size),
+              painter: _ShutterPainter(base),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ShutterPainter extends CustomPainter {
+  const _ShutterPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Offset centre = size.center(Offset.zero);
+    final double outer = size.shortestSide / 2;
+    final double stroke = outer * 0.09;
+
+    canvas.drawCircle(
+      centre,
+      outer - stroke / 2,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke
+        ..color = color.withValues(alpha: color.a * 0.9),
+    );
+    canvas.drawCircle(centre, outer - stroke * 2.1, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_ShutterPainter oldDelegate) => oldDelegate.color != color;
+}
+
+/// A glass capture bar: an action, the shutter, and a second action.
+///
+/// [leading] and [trailing] take any widget, so a consumer can use
+/// [GlassIconButton], a label, or nothing at all. Both sides reserve the same
+/// width, which keeps the shutter centred however wide the actions are.
+class GlassCaptureBar extends StatelessWidget {
+  const GlassCaptureBar({
+    this.onCapture,
+    this.leading,
+    this.trailing,
+    this.theme = const GlassTheme(),
+    this.shutterSize = 72,
+    this.sideExtent = 72,
+    this.padding = const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+    this.borderRadius = 32,
+    this.captureSemanticLabel,
+    this.reducedMotion,
+    super.key,
+  }) : assert(shutterSize > 0),
+       assert(sideExtent >= 0);
+
+  final VoidCallback? onCapture;
+  final Widget? leading;
+  final Widget? trailing;
+  final GlassTheme theme;
+  final double shutterSize;
+
+  /// Width reserved for [leading] and [trailing].
+  final double sideExtent;
+  final EdgeInsetsGeometry padding;
+  final double borderRadius;
+  final String? captureSemanticLabel;
+  final bool? reducedMotion;
+
+  @override
+  Widget build(BuildContext context) => GlassContainer(
+    theme: theme,
+    borderRadius: borderRadius,
+    padding: padding,
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: <Widget>[
+        SizedBox(
+          width: sideExtent,
+          child: Align(alignment: Alignment.centerLeft, child: leading),
+        ),
+        GlassShutterButton(
+          onPressed: onCapture,
+          // The bar already draws the glass behind it; a second backdrop pass
+          // here would rasterize the same pixels twice.
+          theme: theme.copyWith(blur: 0, elevation: 0),
+          size: shutterSize,
+          semanticLabel: captureSemanticLabel,
+          reducedMotion: reducedMotion,
+        ),
+        SizedBox(
+          width: sideExtent,
+          child: Align(alignment: Alignment.centerRight, child: trailing),
+        ),
+      ],
+    ),
+  );
+}

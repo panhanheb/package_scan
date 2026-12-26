@@ -8,11 +8,15 @@
 //
 //     flutter test tool/generate_screenshots.dart --update-goldens
 //
-// Replace any file with a real device capture of the same name to use a photo
-// of the live camera instead.
+// To use a real photograph as the camera feed instead of the drawn scene, drop
+// it in `tool/backdrops/` and regenerate. See `tool/backdrops/README.md`.
+//
+// Replace any file in `screenshots/` with a real device capture of the same
+// name to use a photo of the live camera instead.
 
 import 'dart:io';
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,12 +37,35 @@ void main() {
   setUpAll(_loadSdkFonts);
 
   _shot(
+    'capture',
+    'Glass capture chrome: mode pills, a shutter, and a dashed scan frame.',
+    const ScannerOverlayConfig(
+      width: 330,
+      height: 330,
+      cornerRadius: 28,
+      cornerLength: 46,
+      opacity: 0.16,
+      borderColor: Colors.white,
+      borderWidth: 4,
+      dashLength: 9,
+      dashGap: 7,
+    ),
+    theme: const ScannerThemeData(
+      glass: GlassTheme.light(),
+      textStyle: TextStyle(color: Color(0xFF11161C)),
+    ),
+    captureChrome: true,
+  );
+
+  _shot(
     'premium',
     'Gradient sweep with a glowing frame and detection boxes.',
     const ScannerOverlayConfig(
+      width: 330,
+      height: 330,
       cornerRadius: 20,
       cornerLength: 32,
-      opacity: 0.62,
+      opacity: 0.46,
       borderGradient: <Color>[Colors.white, _accent],
       frameGlowColor: _accent,
       frameGlowRadius: 10,
@@ -60,9 +87,11 @@ void main() {
     'laser',
     'Classic bouncing laser line with a soft trail.',
     const ScannerOverlayConfig(
+      width: 330,
+      height: 330,
       cornerRadius: 20,
       cornerLength: 32,
-      opacity: 0.62,
+      opacity: 0.46,
       animation: ScannerAnimationConfig(
         enabled: true,
         style: ScannerAnimationStyle.verticalLaser,
@@ -80,9 +109,11 @@ void main() {
     'corner-pulse',
     'Corner marks that breathe and glow in place.',
     const ScannerOverlayConfig(
+      width: 330,
+      height: 330,
       cornerRadius: 20,
       cornerLength: 32,
-      opacity: 0.62,
+      opacity: 0.46,
       animation: ScannerAnimationConfig(
         enabled: true,
         style: ScannerAnimationStyle.cornerPulse,
@@ -98,9 +129,11 @@ void main() {
     'glass',
     'Liquid Glass chrome: translucent, blurred controls and result panel.',
     const ScannerOverlayConfig(
+      width: 330,
+      height: 330,
       cornerRadius: 22,
       cornerLength: 34,
-      opacity: 0.55,
+      opacity: 0.34,
       borderGradient: <Color>[Colors.white, _accent],
       frameGlowColor: _accent,
       frameGlowRadius: 8,
@@ -114,7 +147,12 @@ void main() {
       ),
     ),
     motion: ScannerMotionConfig.premium(accent: _accent),
-    theme: const ScannerThemeData(glass: GlassTheme()),
+    // Light glass: a frosted white panel over the scene. The text colour has
+    // to come with it, since the default white would vanish on it.
+    theme: const ScannerThemeData(
+      glass: GlassTheme.light(),
+      textStyle: TextStyle(color: Color(0xFF11161C)),
+    ),
     detections: true,
     advance: const Duration(milliseconds: 900),
   );
@@ -123,9 +161,11 @@ void main() {
     'detection-boxes',
     'Animated outlines around every code in view.',
     const ScannerOverlayConfig(
+      width: 330,
+      height: 330,
       cornerRadius: 20,
       cornerLength: 32,
-      opacity: 0.5,
+      opacity: 0.42,
       animation: ScannerAnimationConfig(
         enabled: true,
         style: ScannerAnimationStyle.verticalLaser,
@@ -151,6 +191,7 @@ void _shot(
   ScannerThemeData theme = const ScannerThemeData(),
   bool detections = false,
   bool multiple = false,
+  bool captureChrome = false,
   Duration advance = Duration.zero,
 }) {
   testWidgets(description, (tester) async {
@@ -170,17 +211,28 @@ void _shot(
     );
     await tester.runAsync(controller.start);
 
+    // Decoded up front rather than through an ImageProvider: a golden has to
+    // be captured from a frame where the image is already on the canvas.
+    final ui.Image? photo = await tester.runAsync<ui.Image?>(
+      () => _loadBackdrop(name),
+    );
+
     await tester.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: ThemeData(fontFamily: 'Roboto'),
-        home: FlexibleScannerView(
-          showInstructions: false,
-          theme: theme,
-          controller: controller,
-          builders: ScannerBuilders(
-            cameraBuilder: (context, engine, controller, constraints) =>
-                const _StandInCamera(),
+        home: _Frame(
+          captureChrome: captureChrome,
+          glass: theme.glass,
+          scanner: FlexibleScannerView(
+            showInstructions: false,
+            showControls: !captureChrome,
+            theme: theme,
+            controller: controller,
+            builders: ScannerBuilders(
+              cameraBuilder: (context, engine, controller, constraints) =>
+                  _StandInCamera(photo: photo),
+            ),
           ),
         ),
       ),
@@ -192,11 +244,14 @@ void _shot(
         const ScannerEngineBarcode(
           value: 'https://pub.dev/packages/mobileapp_scanner',
           format: ScannerBarcodeFormat.qrCode,
+          // Placed on the drawn card, which sits centred at 188 logical
+          // pixels square. A 1000x1600 frame covers a 390x844 view at 0.5275
+          // with the sides cropped, so image x maps to view x * 0.5275 - 68.75.
           corners: <Offset>[
-            Offset(330, 560),
-            Offset(670, 560),
-            Offset(670, 900),
-            Offset(330, 900),
+            Offset(322, 622),
+            Offset(678, 622),
+            Offset(678, 978),
+            Offset(322, 978),
           ],
         ),
         if (multiple)
@@ -204,10 +259,10 @@ void _shot(
             value: '5901234123457',
             format: ScannerBarcodeFormat.ean13,
             corners: <Offset>[
-              Offset(360, 980),
-              Offset(680, 980),
-              Offset(680, 1070),
-              Offset(360, 1070),
+              Offset(360, 1040),
+              Offset(680, 1040),
+              Offset(680, 1130),
+              Offset(360, 1130),
             ],
           ),
       ], imageSize: const Size(1000, 1600));
@@ -261,56 +316,161 @@ Future<void> _loadSdkFonts() async {
   await load('MaterialIcons', <String>['materialicons-regular.otf']);
 }
 
-/// Stands in for the camera feed, which a test binding cannot provide.
+/// Wraps the scanner, optionally adding the glass capture chrome over it.
 ///
-/// Approximates a phone pointed at a printed code on a desk: a lit surface,
-/// the card tilted away from the lens, a contact shadow under it, falloff
-/// toward the edges, and sensor grain over everything.
-class _StandInCamera extends StatelessWidget {
-  const _StandInCamera();
+/// The mode pills and the capture bar are standalone widgets rather than part
+/// of the packaged scanner, so a shot that shows them composes them here the
+/// same way a consumer would.
+class _Frame extends StatefulWidget {
+  const _Frame({
+    required this.scanner,
+    required this.captureChrome,
+    this.glass,
+  });
+
+  final Widget scanner;
+  final bool captureChrome;
+  final GlassTheme? glass;
 
   @override
-  Widget build(BuildContext context) => Stack(
-    fit: StackFit.expand,
-    children: <Widget>[
-      const DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment(-0.45, -0.75),
-            radius: 1.5,
-            colors: <Color>[
-              Color(0xFF55606E),
-              Color(0xFF2A313B),
-              Color(0xFF12161B),
+  State<_Frame> createState() => _FrameState();
+}
+
+class _FrameState extends State<_Frame> {
+  int _mode = 1;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.captureChrome) return widget.scanner;
+    final GlassTheme glass = widget.glass ?? const GlassTheme.light();
+    final Color foreground = glass.resolve(context).foreground;
+
+    return Stack(
+      children: <Widget>[
+        Positioned.fill(child: widget.scanner),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 30,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              GlassSegmentedControl(
+                items: const <String>['Barcode', 'Product', 'Label'],
+                selectedIndex: _mode,
+                theme: glass,
+                onChanged: (int index) => setState(() => _mode = index),
+              ),
+              const SizedBox(height: 18),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: GlassCaptureBar(
+                  theme: glass,
+                  onCapture: () {},
+                  captureSemanticLabel: 'Capture',
+                  leading: Icon(
+                    Icons.photo_library_outlined,
+                    color: foreground,
+                    size: 26,
+                  ),
+                  trailing: Icon(Icons.qr_code_2, color: foreground, size: 26),
+                ),
+              ),
             ],
-            stops: <double>[0.0, 0.45, 1.0],
           ),
         ),
-      ),
+      ],
+    );
+  }
+}
+
+/// Loads the photo to use as the camera feed for `name`, if one is supplied.
+///
+/// Looks for `tool/backdrops/<name>.(jpg|jpeg|png)` first, then
+/// `tool/backdrops/scene.(jpg|jpeg|png)` as a fallback for every shot. With no
+/// file present the drawn scene is used instead, so the generator keeps
+/// working in a fresh clone.
+Future<ui.Image?> _loadBackdrop(String name) async {
+  for (final String stem in <String>[name, 'scene']) {
+    for (final String extension in <String>['jpg', 'jpeg', 'png']) {
+      final File file = File('tool/backdrops/$stem.$extension');
+      if (!file.existsSync()) continue;
+      final ui.Codec codec = await ui.instantiateImageCodec(
+        await file.readAsBytes(),
+      );
+      final ui.FrameInfo frame = await codec.getNextFrame();
+      return frame.image;
+    }
+  }
+  return null;
+}
+
+/// Stands in for the camera feed, which a test binding cannot provide.
+///
+/// Approximates a phone pointed at a printed code on a desk: a far wall thrown
+/// out of focus, a lit timber surface, the card tilted away from the lens, a
+/// contact shadow under it, and sensor grain over everything.
+class _StandInCamera extends StatelessWidget {
+  const _StandInCamera({this.photo});
+
+  /// A real photograph to use as the feed. Supplied, it replaces the drawn
+  /// scene and the drawn card entirely: the photo is the subject.
+  final ui.Image? photo;
+
+  @override
+  Widget build(BuildContext context) {
+    final ui.Image? photo = this.photo;
+    if (photo != null) {
+      return Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          CustomPaint(painter: _PhotoPainter(photo)),
+          const IgnorePointer(child: CustomPaint(painter: _LensPainter())),
+        ],
+      );
+    }
+    return _drawn();
+  }
+
+  Widget _drawn() => Stack(
+    fit: StackFit.expand,
+    children: <Widget>[
+      const CustomPaint(painter: _ScenePainter()),
       Center(
         child: Transform(
           alignment: Alignment.center,
           transform: Matrix4.identity()
-            ..setEntry(3, 2, 0.0014)
-            ..rotateX(0.20)
-            ..rotateY(-0.10)
-            ..rotateZ(-0.035),
+            ..setEntry(3, 2, 0.0013)
+            ..rotateX(0.19)
+            ..rotateY(-0.11)
+            ..rotateZ(-0.032),
           child: Container(
-            padding: const EdgeInsets.all(11),
+            padding: const EdgeInsets.all(15),
             decoration: BoxDecoration(
-              color: const Color(0xFFF6F4EF),
               borderRadius: BorderRadius.circular(5),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: <Color>[Color(0xFFFFFDF7), Color(0xFFDFD9CC)],
+              ),
               boxShadow: const <BoxShadow>[
+                // Contact shadow, then the softer cast shadow further out.
                 BoxShadow(
-                  color: Color(0xCC000000),
-                  blurRadius: 34,
-                  spreadRadius: -6,
-                  offset: Offset(6, 20),
+                  color: Color(0x80000000),
+                  blurRadius: 9,
+                  spreadRadius: -2,
+                  offset: Offset(2, 5),
+                ),
+                BoxShadow(
+                  color: Color(0x8A000000),
+                  blurRadius: 42,
+                  spreadRadius: -4,
+                  offset: Offset(11, 27),
                 ),
               ],
             ),
             child: CustomPaint(
-              size: const Size(126, 126),
+              size: const Size(188, 188),
               painter: _QrPainter(),
             ),
           ),
@@ -319,6 +479,40 @@ class _StandInCamera extends StatelessWidget {
       const IgnorePointer(child: CustomPaint(painter: _LensPainter())),
     ],
   );
+}
+
+/// Draws a supplied photograph as the camera feed, cropped to fill the frame.
+///
+/// Cover rather than contain: a camera feed has no letterboxing, and a bar
+/// down the side of a listing image reads as a bug.
+class _PhotoPainter extends CustomPainter {
+  const _PhotoPainter(this.photo);
+
+  final ui.Image photo;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double scale = max(
+      size.width / photo.width,
+      size.height / photo.height,
+    );
+    final double width = photo.width * scale;
+    final double height = photo.height * scale;
+    canvas.drawImageRect(
+      photo,
+      Rect.fromLTWH(0, 0, photo.width.toDouble(), photo.height.toDouble()),
+      Rect.fromLTWH(
+        (size.width - width) / 2,
+        (size.height - height) / 2,
+        width,
+        height,
+      ),
+      Paint()..filterQuality = FilterQuality.high,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_PhotoPainter oldDelegate) => oldDelegate.photo != photo;
 }
 
 /// Paints a real, scannable QR code for the package's pub.dev page.
@@ -352,6 +546,147 @@ class _QrPainter extends CustomPainter {
   bool shouldRepaint(_QrPainter oldDelegate) => false;
 }
 
+/// Paints the scene the lens is pointed at.
+///
+/// The lighting here is not decoration. A glass panel shows whatever sits
+/// behind it, so blurring an unlit black frame produces a black panel and the
+/// effect disappears. The key light and the sheen across the near edge of the
+/// desk give the result panel and the toolbar something to refract.
+class _ScenePainter extends CustomPainter {
+  const _ScenePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double w = size.width;
+    final double h = size.height;
+    final double horizon = h * 0.26;
+
+    // Far wall, well behind the plane of focus.
+    final Rect wall = Rect.fromLTWH(0, 0, w, horizon + 1);
+    canvas.drawRect(
+      wall,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[Color(0xFF1B2733), Color(0xFF364754)],
+        ).createShader(wall),
+    );
+
+    // Out-of-focus highlights behind the subject. Seeded, so successive runs
+    // produce identical files.
+    final Random lights = Random(11);
+    const List<Color> bulbs = <Color>[
+      Color(0xFFFFC078),
+      Color(0xFF7FE9D0),
+      Color(0xFFFFFFFF),
+      Color(0xFFFFA94D),
+    ];
+    for (int i = 0; i < 18; i++) {
+      final double radius = 13 + lights.nextDouble() * 33;
+      canvas.drawCircle(
+        Offset(lights.nextDouble() * w, lights.nextDouble() * horizon * 1.05),
+        radius,
+        Paint()
+          ..color = bulbs[lights.nextInt(bulbs.length)].withValues(
+            alpha: 0.10 + lights.nextDouble() * 0.20,
+          )
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, radius * 0.55),
+      );
+    }
+
+    // The desk, running from the far edge down to the lens.
+    final Rect desk = Rect.fromLTWH(0, horizon, w, h - horizon);
+    canvas.drawRect(
+      desk,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[
+            Color(0xFF7C6048),
+            Color(0xFF583F2D),
+            Color(0xFF34271D),
+          ],
+          stops: <double>[0.0, 0.45, 1.0],
+        ).createShader(desk),
+    );
+
+    // The far edge of the desk is well outside the plane of focus, so it reads
+    // as a soft transition rather than the hard seam a plain rect leaves.
+    canvas.drawRect(
+      Rect.fromLTWH(0, horizon - h * 0.035, w, h * 0.07),
+      Paint()
+        ..color = const Color(0xFF4A3A2C).withValues(alpha: 0.85)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, h * 0.018),
+    );
+
+    // Grain of the timber, softened by the shallow depth of field.
+    canvas.save();
+    canvas.clipRect(desk);
+    final Random timber = Random(5);
+    for (int i = 0; i < 26; i++) {
+      final double y = horizon + timber.nextDouble() * (h - horizon);
+      canvas.drawLine(
+        Offset(-20, y),
+        Offset(w + 20, y + (timber.nextDouble() - 0.5) * 26),
+        Paint()
+          ..color =
+              (timber.nextBool()
+                      ? const Color(0xFF2A1E14)
+                      : const Color(0xFF8E6E4F))
+                  .withValues(alpha: 0.10 + timber.nextDouble() * 0.12)
+          ..strokeWidth = 1 + timber.nextDouble() * 3
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.2),
+      );
+    }
+    canvas.restore();
+
+    // Key light, falling on the subject from the upper left.
+    final Offset key = Offset(w * 0.38, h * 0.47);
+    final double keyRadius = w * 0.66;
+    canvas.drawCircle(
+      key,
+      keyRadius,
+      Paint()
+        ..shader = RadialGradient(
+          colors: <Color>[
+            const Color(0xFFFFEBCE).withValues(alpha: 0.36),
+            const Color(0xFFFFD9A8).withValues(alpha: 0.12),
+            const Color(0x00000000),
+          ],
+          stops: const <double>[0.0, 0.45, 1.0],
+        ).createShader(Rect.fromCircle(center: key, radius: keyRadius)),
+    );
+
+    // A sheen across the near edge of the desk, under the result panel and the
+    // toolbar. This is what the glass chrome blurs.
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(w * 0.52, h * 0.88),
+        width: w * 1.5,
+        height: h * 0.24,
+      ),
+      Paint()
+        ..color = const Color(0xFFFFCB8F).withValues(alpha: 0.34)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, h * 0.05),
+    );
+
+    // A cooler bounce on the right, so the glass picks up two tints rather
+    // than one flat wash.
+    canvas.drawCircle(
+      Offset(w * 0.94, h * 0.71),
+      w * 0.36,
+      Paint()
+        ..color = const Color(0xFF6FD6FF).withValues(alpha: 0.18)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, w * 0.2),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ScenePainter oldDelegate) => false;
+}
+
 /// Vignette and sensor grain, which sell the frame as a camera image.
 class _LensPainter extends CustomPainter {
   const _LensPainter();
@@ -364,13 +699,13 @@ class _LensPainter extends CustomPainter {
       Paint()
         ..shader = const RadialGradient(
           center: Alignment.center,
-          radius: 0.95,
+          radius: 1.0,
           colors: <Color>[
             Color(0x00000000),
             Color(0x00000000),
-            Color(0xB3000000),
+            Color(0x70000000),
           ],
-          stops: <double>[0.0, 0.55, 1.0],
+          stops: <double>[0.0, 0.58, 1.0],
         ).createShader(bounds),
     );
 

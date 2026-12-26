@@ -10,3 +10,4 @@ coverage/
 /pubspec.lock
 skills.md
 tool/
+doc/design/
