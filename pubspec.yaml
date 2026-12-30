@@ -3,6 +3,11 @@ description: A fully customizable Flutter QR code and barcode scanner.
 version: 0.3.0
 repository: https://github.com/panhanheb/package_scan
 issue_tracker: https://github.com/panhanheb/package_scan/issues
+screenshots:
+  - description: A camera-style scanner with a flash switch, zoom choices, and a shutter that scans the code in view.
+    path: screenshots/capture.png
+  - description: The scanning guide, with a dotted scan frame and tips shown before the camera opens.
+    path: screenshots/guide.png
 topics:
   - barcode
   - camera

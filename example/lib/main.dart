@@ -28,7 +28,6 @@ class _ScannerExampleAppState extends State<ScannerExampleApp> {
     themeMode: _mode,
     home: HomePage(
       demos: ScannerDemo.values,
-      themeMode: _mode,
       onThemeModeChanged: (mode) => setState(() => _mode = mode),
     ),
   );

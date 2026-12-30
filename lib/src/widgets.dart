@@ -1,12 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 
 import 'animation.dart';
 import 'config.dart';
 import 'controller.dart';
 import 'engine.dart';
-import 'glass.dart';
 import 'image_preview.dart';
 import 'models.dart';
 import 'overlay.dart';
@@ -352,6 +352,794 @@ class _ScannerScreenState extends State<_ScannerScreen> {
   }
 }
 
+/// Full-screen scanner with the camera on a rounded card, a title and close
+/// button over it, and labelled flash and upload buttons on a bar beneath.
+///
+/// The upload button appears when [ScannerConfig.imagePicker] is set and the
+/// engine can analyze images. Labels, icons, and visibility of the two buttons
+/// follow [ScannerBuilders.flashlight] and [ScannerBuilders.gallery].
+class ScannerCardScreen extends StatefulWidget {
+  const ScannerCardScreen({
+    this.controller,
+    this.config = const ScannerConfig(overlay: defaultOverlay),
+    this.builders = const ScannerBuilders(),
+    this.theme = const ScannerThemeData(),
+    this.localization = const ScannerLocalization(),
+    this.title,
+    this.backgroundColor = Colors.black,
+    this.buttonColor = const Color(0xFF262626),
+    this.cardRadius = 34,
+    this.previewFit = BoxFit.cover,
+    this.reducedMotion,
+    this.onClose,
+    super.key,
+  });
+
+  /// The curved, undimmed frame this screen is designed around. Pass it to
+  /// [ScannerConfig.overlay] when supplying a config or controller.
+  static const ScannerOverlayConfig defaultOverlay = ScannerOverlayConfig(
+    width: 241,
+    height: 241,
+    alignment: Alignment(0, 0.2),
+    borderWidth: 4,
+    cornerRadius: 28,
+    cornerLength: 45,
+    roundedCorners: true,
+    opacity: 0,
+  );
+
+  final FlexibleScannerController? controller;
+
+  /// Used when this widget creates its own controller.
+  final ScannerConfig config;
+  final ScannerBuilders builders;
+  final ScannerThemeData theme;
+  final ScannerLocalization localization;
+  final String? title;
+  final Color backgroundColor;
+  final Color buttonColor;
+
+  /// Radius of the camera card's bottom corners.
+  final double cardRadius;
+  final BoxFit previewFit;
+
+  /// Override the platform reduced-motion setting. Null respects MediaQuery.
+  final bool? reducedMotion;
+  final VoidCallback? onClose;
+
+  @override
+  State<ScannerCardScreen> createState() => _ScannerCardScreenState();
+}
+
+class _ScannerCardScreenState extends State<ScannerCardScreen> {
+  final GlobalKey<_FlexibleScannerViewState> _view =
+      GlobalKey<_FlexibleScannerViewState>();
+  late FlexibleScannerController _controller;
+  late bool _ownsController;
+
+  @override
+  void initState() {
+    super.initState();
+    _ownsController = widget.controller == null;
+    _controller =
+        widget.controller ?? FlexibleScannerController(config: widget.config);
+  }
+
+  @override
+  void didUpdateWidget(covariant ScannerCardScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller ||
+        (widget.controller == null && oldWidget.config != widget.config)) {
+      final previousController = _controller;
+      final disposePrevious = _ownsController;
+      _ownsController = widget.controller == null;
+      _controller =
+          widget.controller ?? FlexibleScannerController(config: widget.config);
+      if (disposePrevious) unawaited(previousController.dispose());
+    }
+  }
+
+  void _close() {
+    final onClose = widget.onClose;
+    if (onClose != null) {
+      onClose();
+    } else {
+      unawaited(Navigator.maybePop(context));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+    value: SystemUiOverlayStyle.light,
+    child: Material(
+      color: widget.backgroundColor,
+      child: Column(
+        children: <Widget>[
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.vertical(
+                bottom: Radius.circular(widget.cardRadius),
+              ),
+              child: Stack(
+                fit: StackFit.expand,
+                children: <Widget>[
+                  FlexibleScannerView(
+                    key: _view,
+                    controller: _controller,
+                    builders: widget.builders,
+                    theme: widget.theme,
+                    localization: widget.localization,
+                    safeArea: false,
+                    showControls: false,
+                    showInstructions: false,
+                    previewFit: widget.previewFit,
+                    reducedMotion: widget.reducedMotion,
+                    onClose: _close,
+                  ),
+                  Align(alignment: Alignment.topCenter, child: _header()),
+                ],
+              ),
+            ),
+          ),
+          SafeArea(
+            top: false,
+            minimum: const EdgeInsets.only(bottom: 16),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+              child: ValueListenableBuilder<ScannerSnapshot>(
+                valueListenable: _controller.snapshot,
+                builder: (context, snapshot, _) => _bar(snapshot),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _header() => SafeArea(
+    bottom: false,
+    child: SizedBox(
+      height: 48,
+      child: NavigationToolbar(
+        middle: Text(
+          widget.title ?? widget.localization.title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ).merge(widget.theme.textStyle),
+        ),
+        trailing: Padding(
+          padding: const EdgeInsetsDirectional.only(end: 8),
+          child: IconButton(
+            tooltip: widget.localization.close,
+            color: widget.theme.primaryColor,
+            icon: const Icon(Icons.close),
+            onPressed: _close,
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _bar(ScannerSnapshot snapshot) {
+    final flash = widget.builders.flashlight;
+    final gallery = widget.builders.gallery;
+    final buttons = <Widget>[
+      if (flash.visible)
+        _button(
+          style: flash,
+          icon: Icons.flashlight_on_outlined,
+          label: widget.localization.flashButton,
+          selected: snapshot.torchEnabled,
+          onPressed: snapshot.torchAvailable
+              ? () => unawaited(
+                  _controller.toggleTorch().catchError((Object _) {}),
+                )
+              : null,
+        ),
+      if (gallery.visible &&
+          snapshot.supportsImageAnalysis &&
+          _controller.config.imagePicker != null)
+        _button(
+          style: gallery,
+          icon: Icons.photo_library_outlined,
+          label: widget.localization.uploadImage,
+          onPressed: () => unawaited(_view.currentState?._pickImage()),
+        ),
+    ];
+    return Row(
+      children: <Widget>[
+        for (var i = 0; i < buttons.length; i++) ...<Widget>[
+          if (i > 0) const SizedBox(width: 40),
+          Expanded(child: buttons[i]),
+        ],
+      ],
+    );
+  }
+
+  /// A pill button. [selected] is null for a plain action and inverts the
+  /// colours of a toggle that is on.
+  Widget _button({
+    required ScannerControlStyle style,
+    required IconData icon,
+    required String label,
+    required VoidCallback? onPressed,
+    bool? selected,
+  }) {
+    final on = selected ?? false;
+    final foreground = on
+        ? widget.buttonColor
+        : style.color ?? widget.theme.primaryColor;
+    return MergeSemantics(
+      child: Semantics(
+        toggled: selected,
+        child: TextButton.icon(
+          style: TextButton.styleFrom(
+            backgroundColor: on
+                ? widget.theme.primaryColor
+                : widget.buttonColor,
+            foregroundColor: foreground,
+            disabledBackgroundColor: widget.buttonColor,
+            disabledForegroundColor: widget.theme.primaryColor.withValues(
+              alpha: 0.38,
+            ),
+            minimumSize: Size.fromHeight(style.size ?? 44),
+            padding: style.padding,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            // Built on the ambient style: a bare one would drop the
+            // application's font family.
+            textStyle:
+                (Theme.of(context).textTheme.labelLarge ?? const TextStyle())
+                    .copyWith(fontSize: 13, fontWeight: FontWeight.w500)
+                    .merge(widget.theme.textStyle),
+          ),
+          onPressed: style.enabled ? onPressed : null,
+          icon: Icon(style.icon ?? icon, size: style.iconSize ?? 18),
+          label: Text(
+            style.label ?? label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    if (_ownsController) unawaited(_controller.dispose());
+    super.dispose();
+  }
+}
+
+/// One zoom choice on a [ScannerCaptureScreen].
+@immutable
+class ScannerZoomPreset {
+  const ScannerZoomPreset({required this.label, required this.zoom})
+    : assert(zoom >= 0 && zoom <= 1, 'zoom must be between 0 and 1');
+
+  final String label;
+
+  /// Normalized zoom from 0, the widest view, to 1. The magnification this
+  /// gives depends on the device, so avoid labels that promise an exact one.
+  final double zoom;
+}
+
+/// Full-screen scanner laid out like a camera app: a flash switch on top, and
+/// zoom choices, a shutter, and import and manual entry buttons underneath.
+///
+/// With [ScannerConfig.manualCapture] set, as in [defaultConfig], codes are
+/// accepted only when the shutter is pressed. Without it the shutter is hidden
+/// and codes are accepted as soon as they are seen. The shutter accepts the
+/// code in view; it does not save a photo.
+///
+/// Buttons the device or configuration cannot support are hidden or disabled.
+/// Icons, labels, and visibility follow the control styles in
+/// [ScannerBuilders].
+class ScannerCaptureScreen extends StatefulWidget {
+  const ScannerCaptureScreen({
+    this.controller,
+    this.config = defaultConfig,
+    this.builders = const ScannerBuilders(),
+    this.theme = const ScannerThemeData(),
+    this.localization = const ScannerLocalization(),
+    this.title,
+    this.description,
+    this.zoomPresets,
+    this.backgroundColor = Colors.black,
+    this.previewFit = BoxFit.cover,
+    this.reducedMotion,
+    this.onClose,
+    super.key,
+  });
+
+  /// The curved frame and scan line this screen is designed around.
+  static const ScannerOverlayConfig defaultOverlay = ScannerOverlayConfig(
+    width: 264,
+    height: 264,
+    alignment: Alignment(0, -0.25),
+    borderWidth: 5,
+    cornerRadius: 26,
+    cornerLength: 46,
+    roundedCorners: true,
+    opacity: 0,
+    animation: ScannerAnimationConfig(
+      enabled: true,
+      style: ScannerAnimationStyle.verticalLaser,
+      color: Colors.white,
+      thickness: 3,
+      duration: Duration(milliseconds: 2200),
+    ),
+  );
+
+  /// Scans when the shutter is pressed. Start from this with
+  /// [ScannerConfig.copyWith] to add an image picker or a validator.
+  static const ScannerConfig defaultConfig = ScannerConfig(
+    manualCapture: true,
+    overlay: defaultOverlay,
+  );
+
+  final FlexibleScannerController? controller;
+
+  /// Used when this widget creates its own controller.
+  final ScannerConfig config;
+  final ScannerBuilders builders;
+  final ScannerThemeData theme;
+  final ScannerLocalization localization;
+
+  /// Falls back to [ScannerLocalization.title].
+  final String? title;
+
+  /// Falls back to [ScannerLocalization.captureInstruction], or to
+  /// [ScannerLocalization.instruction] without a shutter.
+  final String? description;
+
+  /// Zoom choices. Null offers a wide and a close view; empty hides them.
+  final List<ScannerZoomPreset>? zoomPresets;
+  final Color backgroundColor;
+  final BoxFit previewFit;
+
+  /// Override the platform reduced-motion setting. Null respects MediaQuery.
+  final bool? reducedMotion;
+  final VoidCallback? onClose;
+
+  @override
+  State<ScannerCaptureScreen> createState() => _ScannerCaptureScreenState();
+}
+
+class _ScannerCaptureScreenState extends State<ScannerCaptureScreen> {
+  final GlobalKey<_FlexibleScannerViewState> _view =
+      GlobalKey<_FlexibleScannerViewState>();
+  late FlexibleScannerController _controller;
+  late bool _ownsController;
+  bool _capturing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ownsController = widget.controller == null;
+    _controller =
+        widget.controller ?? FlexibleScannerController(config: widget.config);
+  }
+
+  @override
+  void didUpdateWidget(covariant ScannerCaptureScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller ||
+        (widget.controller == null && oldWidget.config != widget.config)) {
+      final previousController = _controller;
+      final disposePrevious = _ownsController;
+      _ownsController = widget.controller == null;
+      _controller =
+          widget.controller ?? FlexibleScannerController(config: widget.config);
+      if (disposePrevious) unawaited(previousController.dispose());
+    }
+  }
+
+  void _close() {
+    final onClose = widget.onClose;
+    if (onClose != null) {
+      onClose();
+    } else {
+      unawaited(Navigator.maybePop(context));
+    }
+  }
+
+  Future<void> _capture() async {
+    if (_capturing) return;
+    setState(() => _capturing = true);
+    await _view.currentState?._capture();
+    if (mounted) setState(() => _capturing = false);
+  }
+
+  /// Text in the application's own font family.
+  TextStyle _text(double size, FontWeight weight) =>
+      (Theme.of(context).textTheme.bodyMedium ?? const TextStyle())
+          .copyWith(fontSize: size, fontWeight: weight)
+          .merge(widget.theme.textStyle);
+
+  @override
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+    value: SystemUiOverlayStyle.light,
+    child: Material(
+      color: widget.backgroundColor,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Room for the frame matters more than the text on a short screen.
+          final showText = constraints.maxHeight >= 600;
+          final textHeight = MediaQuery.textScalerOf(context).scale(60);
+          return Stack(
+            fit: StackFit.expand,
+            children: <Widget>[
+              FlexibleScannerView(
+                key: _view,
+                controller: _controller,
+                builders: widget.builders,
+                theme: widget.theme,
+                localization: widget.localization,
+                safeArea: false,
+                showControls: false,
+                showInstructions: false,
+                messageInset:
+                    MediaQuery.paddingOf(context).bottom +
+                    176 +
+                    (showText ? textHeight : 0),
+                previewFit: widget.previewFit,
+                reducedMotion: widget.reducedMotion,
+                onClose: _close,
+              ),
+              if (_controller.config.overlay.enabled &&
+                  widget.builders.overlayBuilder == null)
+                _frameLine(),
+              ValueListenableBuilder<ScannerSnapshot>(
+                valueListenable: _controller.snapshot,
+                builder: (context, snapshot, _) => Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: <Widget>[
+                    _topBar(snapshot),
+                    _bottomBar(snapshot, showText),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    ),
+  );
+
+  /// A faint line joining the corner marks.
+  Widget _frameLine() {
+    final overlay = _controller.config.overlay;
+    return IgnorePointer(
+      child: ScannerOverlay(
+        config: overlay.copyWith(
+          borderStyle: ScannerOverlayBorderStyle.full,
+          borderColor: overlay.borderColor.withValues(alpha: 0.28),
+          borderWidth: 2,
+          opacity: 0,
+          frameGlowRadius: 0,
+          clearBorderGradient: true,
+          animation: const ScannerAnimationConfig(),
+        ),
+      ),
+    );
+  }
+
+  Widget _topBar(ScannerSnapshot snapshot) {
+    final flash = widget.builders.flashlight;
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        child: Row(
+          children: <Widget>[
+            if (flash.visible)
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: _flashSwitch(flash, snapshot),
+                ),
+              )
+            else
+              const Spacer(),
+            if (widget.builders.close.visible)
+              IconButton(
+                tooltip:
+                    widget.builders.close.label ?? widget.localization.close,
+                style: IconButton.styleFrom(
+                  backgroundColor: widget.theme.controlBackgroundColor,
+                  foregroundColor: widget.theme.primaryColor,
+                ),
+                icon: Icon(widget.builders.close.icon ?? Icons.close_rounded),
+                onPressed: _close,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _flashSwitch(ScannerControlStyle style, ScannerSnapshot snapshot) {
+    final enabled = style.enabled && snapshot.torchAvailable;
+    void set(bool on) {
+      if (on == snapshot.torchEnabled) return;
+      unawaited(_controller.toggleTorch().catchError((Object _) {}));
+    }
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: widget.theme.controlBackgroundColor,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 14, end: 4),
+            child: Icon(
+              style.icon ?? Icons.bolt_rounded,
+              size: 20,
+              color: style.color ?? widget.theme.primaryColor,
+              semanticLabel: style.label ?? widget.localization.flashButton,
+            ),
+          ),
+          for (final on in <bool>[true, false])
+            Flexible(
+              child: _choice(
+                label: on
+                    ? widget.localization.flashOn
+                    : widget.localization.flashOff,
+                selected:
+                    snapshot.torchAvailable && snapshot.torchEnabled == on,
+                onTap: enabled ? () => set(on) : null,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// One option of the flash or zoom row. The selected one is filled.
+  Widget _choice({
+    required String label,
+    required bool selected,
+    required VoidCallback? onTap,
+  }) {
+    final foreground = selected
+        ? ThemeData.estimateBrightnessForColor(widget.theme.primaryColor) ==
+                  Brightness.dark
+              ? Colors.white
+              : Colors.black
+        : widget.theme.primaryColor;
+    return MergeSemantics(
+      child: Semantics(
+        selected: selected,
+        inMutuallyExclusiveGroup: true,
+        child: TextButton(
+          style: TextButton.styleFrom(
+            foregroundColor: foreground,
+            disabledForegroundColor: widget.theme.primaryColor.withValues(
+              alpha: 0.45,
+            ),
+            minimumSize: const Size(48, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+          ),
+          onPressed: onTap,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: selected ? widget.theme.primaryColor : Colors.transparent,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: _text(
+                  13,
+                  FontWeight.w600,
+                ).copyWith(color: onTap == null ? null : foreground),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _bottomBar(ScannerSnapshot snapshot, bool showText) {
+    final text = widget.localization;
+    final manual = _controller.config.manualCapture;
+    final gallery = widget.builders.gallery;
+    final entry = widget.builders.manualEntry;
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[Color(0x00000000), Color(0xB3000000)],
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.only(bottom: 16),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              if (showText) ...<Widget>[
+                Text(
+                  widget.title ?? text.title,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _text(17, FontWeight.w600),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  widget.description ??
+                      (manual ? text.captureInstruction : text.instruction),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: _text(13, FontWeight.w400),
+                ),
+                const SizedBox(height: 6),
+              ],
+              _zoomRow(snapshot),
+              const SizedBox(height: 6),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child:
+                        gallery.visible &&
+                            snapshot.supportsImageAnalysis &&
+                            _controller.config.imagePicker != null
+                        ? _action(
+                            style: gallery,
+                            icon: Icons.add_photo_alternate_outlined,
+                            label: text.importImage,
+                            onPressed: () =>
+                                unawaited(_view.currentState?._pickImage()),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                  SizedBox.square(
+                    dimension: 76,
+                    child: manual ? _shutter(snapshot.isRunning) : null,
+                  ),
+                  Expanded(
+                    child: entry.visible
+                        ? _action(
+                            style: entry,
+                            icon: Icons.keyboard_outlined,
+                            label: text.enterCode,
+                            onPressed: () =>
+                                unawaited(_view.currentState?._manualEntry()),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _zoomRow(ScannerSnapshot snapshot) {
+    final presets =
+        widget.zoomPresets ??
+        <ScannerZoomPreset>[
+          ScannerZoomPreset(label: widget.localization.zoomWide, zoom: 0),
+          ScannerZoomPreset(label: widget.localization.zoomClose, zoom: 0.3),
+        ];
+    if (!widget.builders.zoom.visible ||
+        !snapshot.supportsZoom ||
+        presets.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: <Widget>[
+        for (final preset in presets)
+          Flexible(
+            child: _choice(
+              label: preset.label,
+              selected: (snapshot.zoom - preset.zoom).abs() < 0.02,
+              onTap: widget.builders.zoom.enabled && snapshot.isRunning
+                  ? () => unawaited(
+                      _controller
+                          .setZoom(preset.zoom)
+                          .catchError((Object _) {}),
+                    )
+                  : null,
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _shutter(bool running) {
+    final enabled = running && !_capturing;
+    final color = widget.theme.primaryColor.withValues(
+      alpha: running ? 1 : 0.45,
+    );
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: widget.localization.capture,
+      child: Material(
+        color: Colors.transparent,
+        shape: CircleBorder(side: BorderSide(color: color, width: 4)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: enabled ? () => unawaited(_capture()) : null,
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: DecoratedBox(
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _action({
+    required ScannerControlStyle style,
+    required IconData icon,
+    required String label,
+    required VoidCallback onPressed,
+  }) => TextButton(
+    style: TextButton.styleFrom(
+      foregroundColor: style.color ?? widget.theme.primaryColor,
+      disabledForegroundColor: widget.theme.primaryColor.withValues(
+        alpha: 0.45,
+      ),
+      padding: style.padding,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+    onPressed: style.enabled ? onPressed : null,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Container(
+          width: style.size ?? 44,
+          height: style.size ?? 44,
+          decoration: BoxDecoration(
+            color: widget.theme.controlBackgroundColor,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(style.icon ?? icon, size: style.iconSize ?? 22),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          style.label ?? label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: _text(13, FontWeight.w500),
+        ),
+      ],
+    ),
+  );
+
+  @override
+  void dispose() {
+    if (_ownsController) unawaited(_controller.dispose());
+    super.dispose();
+  }
+}
+
 /// Camera preview, overlay, messages, and controls without a [Scaffold].
 class FlexibleScannerView extends StatefulWidget {
   const FlexibleScannerView({
@@ -363,6 +1151,7 @@ class FlexibleScannerView extends StatefulWidget {
     this.safeArea = true,
     this.showControls = true,
     this.showInstructions = true,
+    this.messageInset,
     this.previewFit = BoxFit.cover,
     this.reducedMotion,
     this.onClose,
@@ -379,6 +1168,10 @@ class FlexibleScannerView extends StatefulWidget {
   final bool safeArea;
   final bool showControls;
   final bool showInstructions;
+
+  /// Distance of result and error messages from the bottom edge. Null leaves
+  /// room for the packaged controls when they are shown.
+  final double? messageInset;
 
   /// How the camera preview fills the available space. Detection outlines are
   /// mapped with the same fit.
@@ -403,6 +1196,9 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
   ScannerResult? _successResult;
   bool _showResult = false;
   bool _showEmptyResult = false;
+
+  /// Set while the shutter found nothing. Clears itself.
+  Timer? _captureEmptyTimer;
   bool _resultUiOpen = false;
 
   ScannerConfig get _config => _controller.config;
@@ -452,6 +1248,7 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
     setState(() {
       _lastResult = result;
       _showEmptyResult = false;
+      _clearCaptureEmpty();
       if (result.isValid) _successResult = result;
       _showResult =
           result.isValid &&
@@ -671,7 +1468,10 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
     Widget? panel;
     String? key;
     final last = _lastResult;
-    if (_showEmptyResult) {
+    if (_captureEmptyTimer != null) {
+      panel = _messageCard(widget.localization.captureEmpty);
+      key = 'capture-empty';
+    } else if (_showEmptyResult) {
       panel = _messageCard(widget.localization.emptyResult);
       key = 'empty';
     } else if (last != null && !last.isValid) {
@@ -681,29 +1481,21 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
       );
       key = 'invalid';
     } else if (_showResult && last != null) {
-      final GlassTheme? glass = widget.theme.glass;
-      panel = glass != null
-          ? GlassContainer(
-              theme: glass,
-              borderRadius: 16,
-              padding: const EdgeInsets.all(14),
-              child: _glassText(_resultWidget(last)),
-            )
-          : Material(
-              color: widget.theme.controlBackgroundColor,
-              borderRadius: BorderRadius.circular(16),
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: _resultWidget(last),
-              ),
-            );
+      panel = Material(
+        color: widget.theme.controlBackgroundColor,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: _resultWidget(last),
+        ),
+      );
       key = 'result:${last.timestamp.microsecondsSinceEpoch}';
     }
 
     return Positioned(
       left: 20,
       right: 20,
-      bottom: widget.showControls ? 90 : 20,
+      bottom: widget.messageInset ?? (widget.showControls ? 90 : 20),
       child: AnimatedSwitcher(
         duration: transition.enabled
             ? transition.controlDuration
@@ -726,49 +1518,13 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
     );
   }
 
-  /// Glass for a surface already sitting inside another glass surface.
-  ///
-  /// Blur and shadow are dropped: a [BackdropFilter] inside a [BackdropFilter]
-  /// rasterizes the layer twice for no visible gain, and the tint alone reads
-  /// correctly against the bar behind it. Null when glass is not enabled.
-  GlassTheme? get _nestedGlass {
-    final GlassTheme? glass = widget.theme.glass;
-    if (glass == null) return null;
-    return glass.copyWith(blur: 0, elevation: 0, opacity: glass.opacity * 0.55);
-  }
-
-  /// Supplies a concrete text style to a surface that is not [Material].
-  ///
-  /// A [Material] ancestor is what normally installs a [DefaultTextStyle].
-  /// Glass surfaces are plain painted boxes, so text inside one would fall
-  /// back to [DefaultTextStyle.fallback] and paint oversized glyphs with a
-  /// yellow double underline wherever a style does not set a size.
-  Widget _glassText(Widget child) => DefaultTextStyle(
-    style:
-        (Theme.of(context).textTheme.bodyMedium ??
-                const TextStyle(fontSize: 14))
-            .merge(widget.theme.textStyle),
-    child: child,
-  );
-
-  /// A packaged chrome surface: glass when opted in, the original flat
-  /// container otherwise.
+  /// A packaged chrome surface.
   Widget _chrome({
     required Widget child,
     required double borderRadius,
     required EdgeInsetsGeometry padding,
     Key? key,
   }) {
-    final GlassTheme? glass = widget.theme.glass;
-    if (glass != null) {
-      return GlassContainer(
-        key: key,
-        theme: glass,
-        borderRadius: borderRadius,
-        padding: padding,
-        child: _glassText(child),
-      );
-    }
     return DecoratedBox(
       key: key,
       decoration: BoxDecoration(
@@ -785,16 +1541,6 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
       textAlign: TextAlign.center,
       style: widget.theme.textStyle,
     );
-    final GlassTheme? glass = widget.theme.glass;
-    // An explicit colour is a deliberate override, so it keeps the flat card.
-    if (glass != null && color == null) {
-      return GlassContainer(
-        theme: glass,
-        borderRadius: 16,
-        padding: const EdgeInsets.all(14),
-        child: _glassText(label),
-      );
-    }
     return Material(
       color: color ?? widget.theme.controlBackgroundColor,
       borderRadius: BorderRadius.circular(16),
@@ -1115,27 +1861,15 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
         alignment:
             style.position?.resolve(Directionality.of(context)) ??
             Alignment.center,
-        child: _nestedGlass == null
-            ? IconButton(
-                tooltip: label,
-                onPressed: style.enabled ? action : null,
-                padding: style.padding,
-                iconSize: style.iconSize ?? widget.theme.iconSize,
-                color: style.color ?? widget.theme.primaryColor,
-                icon: Icon(style.icon ?? defaultIcon),
-                constraints: BoxConstraints.tightFor(width: size, height: size),
-              )
-            : GlassIconButton(
-                icon: style.icon ?? defaultIcon,
-                theme: _nestedGlass!,
-                onPressed: style.enabled ? action : null,
-                size: size,
-                iconSize: style.iconSize ?? widget.theme.iconSize,
-                color: style.color,
-                tooltip: label,
-                semanticLabel: label,
-                reducedMotion: widget.reducedMotion,
-              ),
+        child: IconButton(
+          tooltip: label,
+          onPressed: style.enabled ? action : null,
+          padding: style.padding,
+          iconSize: style.iconSize ?? widget.theme.iconSize,
+          color: style.color ?? widget.theme.primaryColor,
+          icon: Icon(style.icon ?? defaultIcon),
+          constraints: BoxConstraints.tightFor(width: size, height: size),
+        ),
       ),
     );
   }
@@ -1171,6 +1905,28 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
     );
   }
 
+  void _clearCaptureEmpty() {
+    _captureEmptyTimer?.cancel();
+    _captureEmptyTimer = null;
+  }
+
+  /// Accepts the code in view, or says briefly that there is none.
+  Future<void> _capture() async {
+    try {
+      final results = await _controller.capture();
+      if (!mounted) return;
+      setState(() {
+        _clearCaptureEmpty();
+        if (results.isNotEmpty) return;
+        _captureEmptyTimer = Timer(const Duration(seconds: 2), () {
+          if (mounted) setState(_clearCaptureEmpty);
+        });
+      });
+    } catch (_) {
+      // The controller exposes the failure in its error state.
+    }
+  }
+
   Future<void> _pickImage() async {
     final picker = _config.imagePicker;
     if (picker == null) return;
@@ -1178,10 +1934,9 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
       final path = await picker();
       if (path == null || path.isEmpty) return;
       if (_config.previewPickedImage && mounted) {
-        await GlassImagePreview.show(
+        await ScannerImagePreview.show(
           context,
           image: scannerImageFromPath(path),
-          theme: widget.theme.glass ?? const GlassTheme(),
           title: widget.localization.imagePreview,
           heroTag: path,
           closeTooltip: widget.localization.closePreview,
@@ -1201,36 +1956,65 @@ class _FlexibleScannerViewState extends State<FlexibleScannerView> {
   }
 
   Future<void> _manualEntry() async {
-    final input = TextEditingController();
     final value = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(widget.localization.manualEntry),
-        content: TextField(
-          controller: input,
-          autofocus: true,
-          onSubmitted: (value) => Navigator.pop(context, value),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(widget.localization.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, input.text),
-            child: Text(widget.localization.submit),
-          ),
-        ],
-      ),
+      builder: (context) =>
+          _ManualEntryDialog(localization: widget.localization),
     );
-    input.dispose();
-    if (value != null) await _controller.submitCode(value);
+    if (value == null || !mounted) return;
+    try {
+      await _controller.submitCode(value);
+    } catch (_) {
+      // The controller exposes the failure in its error state.
+    }
   }
 
   @override
   void dispose() {
+    _captureEmptyTimer?.cancel();
     unawaited(_resultSubscription?.cancel());
     if (_ownsController) unawaited(_controller.dispose());
+    super.dispose();
+  }
+}
+
+/// Asks for a code. Owns its text controller, which has to outlive the closing
+/// animation of the dialog.
+class _ManualEntryDialog extends StatefulWidget {
+  const _ManualEntryDialog({required this.localization});
+
+  final ScannerLocalization localization;
+
+  @override
+  State<_ManualEntryDialog> createState() => _ManualEntryDialogState();
+}
+
+class _ManualEntryDialogState extends State<_ManualEntryDialog> {
+  final TextEditingController _input = TextEditingController();
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.localization.manualEntry),
+    content: TextField(
+      controller: _input,
+      autofocus: true,
+      onSubmitted: (value) => Navigator.pop(context, value),
+    ),
+    actions: <Widget>[
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(widget.localization.cancel),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.pop(context, _input.text),
+        child: Text(widget.localization.submit),
+      ),
+    ],
+  );
+
+  @override
+  void dispose() {
+    _input.dispose();
     super.dispose();
   }
 }

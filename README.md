@@ -1,283 +1,273 @@
-# Mobile App Scanner (`mobileapp_scanner`)
+# mobileapp_scanner
 
-A Flutter package for QR code and barcode scanning with a replaceable camera engine and UI. Use the ready-to-run screen, embed the scanner view, or connect the controller to a fully custom layout.
+QR code and barcode scanning for Flutter, with a UI you can use as it is, restyle, or replace completely.
 
-## Features
+- **Ready-made screens** for camera scanning, scanning a saved image, and onboarding.
+- **Every part replaceable**, down to a headless controller with no UI at all.
+- **Motion effects** that are off until you ask for them and respect reduced motion.
+- **Private by design**: codes are never logged, stored, uploaded, or opened.
+- **No state-management dependency**. Use it with whatever your app already has.
 
-- QR codes and common barcode formats through `mobile_scanner`.
-- Single or continuous delivery, multiple detections, duplicate suppression, cooldowns, and asynchronous validation.
-- Camera switching, torch, zoom, gallery image analysis, manual code entry, pause and resume.
-- Animated laser, gradient sweep, pulsing border, and glowing corner overlays drawn with `CustomPainter`, plus detection bounding boxes, success animations, camera focus reticles, animated torch controls, morphing mode transitions, and animated result sheets.
-- Opt-in Liquid Glass chrome: translucent blurred surfaces, gradient hairline borders, spring button presses, and haptics, through `ScannerThemeData.glass`.
-- Fullscreen image preview with pinch-to-zoom, pan, and Hero transitions for gallery scans.
-- Replace the whole scanner layout or build individual camera, overlay, control, message, app bar, animation, detection, success, and result widgets.
-- Reduced-motion support, semantic labels on every control, and per-layer repaint boundaries.
-- Headless controller and engine APIs with observable state and a result stream.
-- No application APIs, persisted scan history, automatic URL launching, or state management dependency.
+## Platform support
 
-## Requirements
+| | Android | iOS | macOS | Web |
+| --- | :---: | :---: | :---: | :---: |
+| Camera scanning | ✓ | ✓ | ✓ | ✓ |
+| Scan a saved image | ✓ | ✓ | ✓ | – |
+| Flash and zoom | device | device | device | – |
+| Limit scanning to the frame | ✓ | ✓ | ✓ | – |
+| Tap to focus | ✓ | ✓ | – | – |
 
-- Flutter 3.47 or newer and Dart 3.13 or newer.
-- Android, iOS, macOS, or web for the default `mobile_scanner` engine. Linux and Windows camera scanning are not supported by that engine.
-- Camera permission configuration in the consuming application. See [platform setup](doc/PLATFORM_SETUP.md).
+Windows and Linux are not supported by the default engine, [`mobile_scanner`](https://pub.dev/packages/mobile_scanner). Requires Flutter 3.47 and Dart 3.13 or newer.
 
 ## Install
 
-```yaml
-dependencies:
-  mobileapp_scanner: ^0.2.0
+```sh
+flutter pub add mobileapp_scanner material_ui
 ```
 
-Then run `flutter pub get` and add the platform camera descriptions required by your app.
+[`material_ui`](https://pub.dev/packages/material_ui) is Flutter's Material library, now a separate package. Import it instead of the deprecated `package:flutter/material.dart`, so the scanner picks up your app's theme.
+
+On iOS, add the camera description to `ios/Runner/Info.plist`. Without it, iOS closes the app when the camera starts:
+
+```xml
+<key>NSCameraUsageDescription</key>
+<string>Allow camera access to scan QR codes and barcodes.</string>
+```
+
+Android needs no manifest change. See [platform setup](doc/PLATFORM_SETUP.md) for macOS, web, and Android app size.
 
 ## Quick start
 
 ```dart
-import 'package:mobileapp_scanner/mobileapp_scanner.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mobileapp_scanner/mobileapp_scanner.dart';
 
-class ScanPage extends StatelessWidget {
+class ScanPage extends StatefulWidget {
   const ScanPage({super.key});
 
   @override
-  Widget build(BuildContext context) => FlexibleScanner(
-        config: const ScannerConfig(
-          mode: ScannerMode.single,
-          formats: <ScannerBarcodeFormat>[
-            ScannerBarcodeFormat.qrCode,
-          ],
-        ),
-        onClose: () => Navigator.maybePop(context),
-      );
+  State<ScanPage> createState() => _ScanPageState();
+}
+
+class _ScanPageState extends State<ScanPage> {
+  late final ScannerConfig _config = ScannerConfig(
+    formats: const [ScannerBarcodeFormat.qrCode],
+    resultPresentation: ScannerResultPresentation.none,
+    feedback: ScannerFeedbackConfig(
+      vibrate: true,
+      onScan: (result) {
+        if (mounted) Navigator.pop(context, result.value);
+      },
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) =>
+      FlexibleScanner(title: 'Scan a code', config: _config);
 }
 ```
 
-`FlexibleScanner` creates and disposes its own controller. For an embedded camera view, use `FlexibleScannerView`. For custom UI, create a `FlexibleScannerController`, mount `controller.engine.buildCameraView()`, and call `start()` after the camera widget is attached.
-
-See the [example](example/) app for runnable integrations.
-
-## Animation and motion
-
-Motion lives in `ScannerMotionConfig`, which is passed through `ScannerConfig.motion`. Everything is off by default, so upgrading does not change how an existing scanner looks.
+Open it and wait for the code:
 
 ```dart
-FlexibleScanner(
+final code = await Navigator.push<String>(
+  context,
+  MaterialPageRoute(builder: (_) => const ScanPage()),
+);
+```
+
+Create the config once, as above. A new `ScannerConfig` on each rebuild restarts the scanner.
+
+## Choose a starting point
+
+| You want | Use |
+| --- | --- |
+| A complete scanner screen | `FlexibleScanner` |
+| The camera on a rounded card, with flash and upload buttons beneath | `ScannerCardScreen` |
+| A camera-app layout that scans when the shutter is pressed | `ScannerCaptureScreen` |
+| To scan a saved image without opening the camera | `FlexibleImageScanner` |
+| Tips before the first scan | `ScannerGuideScreen` |
+| A scanner inside your own page | `FlexibleScannerView` |
+| Your own UI from scratch | `FlexibleScannerController` |
+
+### Card layout
+
+```dart
+ScannerCardScreen(
+  title: 'My scanner',
   config: ScannerConfig(
-    motion: ScannerMotionConfig.premium(accent: const Color(0xFF69F0AE)),
-    overlay: ScannerOverlayConfig(
-      frameGlowColor: const Color(0xFF69F0AE),
-      frameGlowRadius: 10,
-      borderGradient: const <Color>[Colors.white, Color(0xFF69F0AE)],
-      animation: const ScannerAnimationConfig(
-        enabled: true,
-        style: ScannerAnimationStyle.gradientSweep,
-        color: Color(0xFF69F0AE),
-        duration: Duration(milliseconds: 2200),
-        bounce: false,
-        glowRadius: 8,
-        sweepExtent: 70,
-      ),
+    overlay: ScannerCardScreen.defaultOverlay,
+    imagePicker: pickImagePath,
+  ),
+)
+```
+
+### Scan a saved image
+
+```dart
+FlexibleImageScanner(
+  imagePicker: pickImagePath,
+  onResults: (results) => showCodes(results),
+)
+```
+
+The package has no picker dependency, so your app supplies one. With [`image_picker`](https://pub.dev/packages/image_picker):
+
+```dart
+Future<String?> pickImagePath() async =>
+    (await ImagePicker().pickImage(source: ImageSource.gallery))?.path;
+```
+
+The same function, passed as `ScannerConfig.imagePicker`, adds an upload button to the camera screens.
+
+### Your own page
+
+A controller you create is yours to dispose:
+
+```dart
+class _EmbeddedState extends State<Embedded> {
+  final controller = FlexibleScannerController(
+    config: const ScannerConfig(mode: ScannerMode.continuous),
+  );
+  late final StreamSubscription<ScannerResult> results;
+
+  @override
+  void initState() {
+    super.initState();
+    results = controller.results.listen((result) {
+      if (result.isValid) handleCode(result.value);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      FlexibleScannerView(controller: controller);
+
+  @override
+  void dispose() {
+    results.cancel();
+    controller.dispose();
+    super.dispose();
+  }
+}
+```
+
+## Common settings
+
+| Setting on `ScannerConfig` | What it does |
+| --- | --- |
+| `mode` | `single` stops after one valid code; `continuous` keeps going |
+| `formats` | Codes to look for. Empty means all of them |
+| `duplicateWindow` | How long to ignore a repeated code. Two seconds by default |
+| `validator` | An async check. Rejected codes arrive with `isValid` false |
+| `feedback` | Vibration, your own sound, and an `onScan` callback |
+| `resultPresentation` | Show the result as an overlay, dialog, or bottom sheet, or not at all |
+| `overlay` | The scan frame: size, shape, colours, corners, and animation |
+| `motion` | Detection outlines, success burst, tap to focus, and transitions |
+
+## Capture screen
+
+`ScannerCaptureScreen` looks like a camera app. It scans only when the shutter is pressed, which helps when several codes are close together:
+
+<img src="https://raw.githubusercontent.com/panhanheb/package_scan/main/screenshots/capture.png" width="320" alt="Capture screen with a flash switch, a scan frame over a barcode, zoom choices, and a shutter between import and enter code buttons">
+
+```dart
+ScannerCaptureScreen(
+  title: 'Scan a product',
+  config: ScannerCaptureScreen.defaultConfig.copyWith(
+    imagePicker: pickImagePath, // Shows the Import button.
+    feedback: ScannerFeedbackConfig(
+      onScan: (result) {
+        // Use result.value.
+      },
     ),
   ),
 )
 ```
 
-### Overlay animations
+The shutter accepts the code in view. It does not save a photo. To scan as soon as a code is seen, set `manualCapture: false`, which also hides the shutter.
 
-`ScannerAnimationStyle` drives a `CustomPainter` inside a `RepaintBoundary`, so a running animation repaints only the overlay layer and never the camera preview.
+## Scanning guide
 
-| Style | Effect |
-| --- | --- |
-| `verticalLaser` / `horizontalLaser` | A laser line sweeping across the window, optionally with `glowRadius` and a fading `trailExtent`. |
-| `dualLaser` | Two lines travelling in opposite directions. |
-| `gradientSweep` | A translucent band of `sweepExtent` thickness; override the ramp with `gradientColors`. |
-| `cornerPulse` | Corner marks that grow and glow in place. |
-| `breathing` | The whole frame breathes between a dim and a bright state. |
-| `pulse`, `border`, `success`, `error` | The styles from `0.1.x`, unchanged. |
+Show people how to scan before the camera opens. `ScannerGuideScreen` is a swipeable guide with a scan frame, labels, tips, and Skip and Next buttons:
 
-`direction` picks the travel axis for the laser and sweep styles, and `bounce` chooses between reversing at each end and restarting from the beginning.
-
-### Detection bounding boxes
-
-`FlexibleScannerController.detections` reports the outline of every barcode in the current frame, including codes suppressed as duplicates, so an overlay can track a code that is visible but not accepted. It carries geometry and format only — decoded values arrive through `ScannerResult`.
+<img src="https://raw.githubusercontent.com/panhanheb/package_scan/main/screenshots/guide.png" width="320" alt="Scanning guide with a dotted frame over a QR label, three tips, and a Next button">
 
 ```dart
-ScannerDetectionBoxes(
-  detections: controller.detections,
-  config: const ScannerDetectionBoxConfig(
-    enabled: true,
-    style: ScannerDetectionBoxStyle.polygon,
-    color: Colors.cyanAccent,
-    glowRadius: 8,
+ScannerGuideScreen(
+  pages: [
+    ScannerGuidePage(
+      title: 'Capture The Full Code',
+      background: Image.asset('assets/guide.jpg', fit: BoxFit.cover),
+      labels: const [
+        ScannerGuideLabel(icon: Icons.qr_code_2, text: 'QR code'),
+      ],
+      tips: const [
+        ScannerGuideTip(
+          icon: Icons.center_focus_strong,
+          title: 'Scan Frame',
+          description: 'Fit the entire code in the scan lines.',
+        ),
+      ],
+    ),
+  ],
+  onDone: openScanner,
+)
+```
+
+You supply the pictures and text, and open your scanner from `onDone`. The package does not remember whether the guide has been seen. The example app has the full version under **Scanning guide**.
+
+## Make it yours
+
+Set colours with `ScannerThemeData`, translate every label with `ScannerLocalization`, and replace any part with `ScannerBuilders`:
+
+```dart
+FlexibleScanner(
+  theme: const ScannerThemeData(
+    accentColor: Color(0xFF2654F5),
   ),
-)
-```
-
-Corners arrive in camera-input coordinates. `ScannerPreviewTransform.fit` maps them onto the preview using the same `BoxFit` the preview is drawn with, and swaps the image axes when the sensor reports a landscape buffer for a portrait preview. Pass the same `previewFit` to the scanner view and to the boxes, or outlines will not line up.
-
-### Success, focus, and transitions
-
-- `ScannerSuccessAnimation` plays a ring burst and a drawn checkmark once per accepted result. Set `ScannerMotionConfig.success`, or replace the layer with `ScannerBuilders.successBuilder`.
-- `ScannerFocusReticle` adds a tap-to-focus gesture and an animated reticle. The reticle is always available; moving the camera's focus point works on Android and iOS only, which `ScannerSnapshot.supportsFocusPoint` reports. `FlexibleScannerController.setFocusPoint` resolves without doing anything elsewhere, so a tap handler can call it unconditionally.
-- `ScannerAnimatedOverlay` morphs between two `ScannerOverlayConfig` values with `TweenAnimationBuilder`, which is how the scanner frame changes shape when the scanning mode changes. Geometry and colours interpolate; discrete values such as `shape` snap at the midpoint.
-- `showScannerResultSheet` presents a result in a bottom sheet timed to `ScannerResultSheetConfig`.
-- `ScannerFlashlightButton` cross-fades and rotates between torch states and pulses a halo while the torch is on.
-
-### Accessibility and performance
-
-- Every animation honours the platform reduced-motion setting through `MediaQuery.disableAnimations`. Set `ScannerMotionConfig.respectReducedMotion` to `false` to opt out, or pass `reducedMotion` to `FlexibleScanner`, `FlexibleScannerView`, and the individual motion widgets to force a value in tests.
-- `ScannerMotionConfig.none` and `ScannerMotionConfig(enabled: false)` disable all motion while keeping the layout.
-- Animated layers each sit in their own `RepaintBoundary`, painters implement `shouldRepaint` against value-equal configurations, and all scanner painters opt out of hit testing so the overlay never swallows a tap aimed at the preview.
-- Controls carry semantic labels and toggle state; the torch button reports `isToggled`, and the success animation is announced as a live region.
-
-## Liquid Glass
-
-Glass is opt-in. `ScannerThemeData.glass` is null by default, so upgrading does
-not change how an existing scanner looks. Set a `GlassTheme` to turn the
-packaged chrome — controls, status chips, the instruction pill, and message
-panels — into translucent, blurred surfaces:
-
-```dart
-FlexibleScanner(
-  theme: const ScannerThemeData(glass: GlassTheme()),
-)
-```
-
-`GlassTheme` controls the whole look, and every field has a default:
-
-```dart
-const GlassTheme(
-  blur: 18,                              // backdrop blur sigma; 0 skips it
-  opacity: 0.18,                         // tint opacity over the blur
-  borderRadius: 24,
-  borderWidth: 1,                        // gradient hairline; 0 removes it
-  elevation: 18,                         // drop shadow; 0 removes it
-  brightness: GlassBrightness.dark,      // or .light, or .system
-  haptics: true,                         // light impact on button press
-  pressScale: 0.94,                      // spring target while held
-);
-```
-
-Three presets cover the common cases: `GlassTheme.dark()` for glass over a
-camera, `GlassTheme.light()` for glass over bright content, and
-`GlassTheme.performance()`, which drops the blur and leans on opacity instead.
-
-### Components
-
-The glass widgets are usable on their own, with or without the scanner:
-
-| Widget | Purpose |
-| --- | --- |
-| `GlassContainer` | A blurred, tinted surface with a gradient hairline border |
-| `GlassButton` | A glass pill with a label, optional icon, and spring press |
-| `GlassIconButton` | A circular glass icon button |
-| `GlassToolbar` | A floating bar that groups controls |
-| `GlassLoadingIndicator` | A glass puck holding a spinner and a label |
-
-`GlassTheme.resolve(context)` returns the `GlassColors` the package itself
-uses, so a custom surface can match the packaged ones exactly.
-
-### Cost of blur
-
-Each `BackdropFilter` forces the layer beneath it to be rasterized, so blur is
-the expensive part of this design. The package keeps that in hand:
-
-- Every glass surface sits behind a `RepaintBoundary`.
-- `blur: 0` skips the `BackdropFilter` entirely rather than blurring by zero.
-- Controls inside the packaged glass toolbar reuse the bar's tint without a
-  second backdrop pass, so one blur covers the whole bar.
-
-Follow the same rule in your own layouts: blur the container, not each child.
-
-## Image preview
-
-`AnimatedImageSwitcher` crossfades between any two `ImageProvider`s and keeps
-the source aspect ratio, with builders for the empty, loading, and error
-states:
-
-```dart
-AnimatedImageSwitcher(
-  image: picked,                      // null shows emptyBuilder
-  heroTag: path,
-  emptyBuilder: (context) => const Text('No image picked yet'),
-)
-```
-
-`GlassImagePreview` opens an image fullscreen with pinch-to-zoom, pan, a `Hero`
-transition, and a glass action toolbar:
-
-```dart
-await GlassImagePreview.show(
-  context,
-  image: scannerImageFromPath(path),
-  title: 'Picked image',
-  heroTag: path,
-);
-```
-
-`scannerImageFromPath` resolves a picker path on every supported platform: a
-file image on mobile and desktop, an object URL on the web.
-
-To show that preview automatically when someone scans from the gallery, set
-`previewPickedImage`. It is off by default, so the gallery flow is unchanged
-unless you ask for it:
-
-```dart
-const ScannerConfig(previewPickedImage: true)
-```
-
-## Custom UI
-
-Replace selected pieces using `ScannerBuilders`:
-
-```dart
-FlexibleScanner(
+  localization: const ScannerLocalization(
+    instruction: 'Hold the code inside the frame',
+  ),
+  config: ScannerConfig(
+    motion: ScannerMotionConfig.premium(accent: const Color(0xFF2654F5)),
+    overlay: const ScannerOverlayConfig(
+      roundedCorners: true,
+      animation: ScannerAnimationConfig(
+        enabled: true,
+        style: ScannerAnimationStyle.gradientSweep,
+        color: Color(0xFF2654F5),
+      ),
+    ),
+  ),
   builders: ScannerBuilders(
-    overlayBuilder: (context, constraints, state) =>
-        const MyOverlay(),
-    controlsBuilder: (context, controller, state) =>
-        MyScannerControls(controller: controller),
-    resultBuilder: (context, controller, result) =>
-        Text('Code: ${result.value}'),
+    resultBuilder: (context, controller, result) => Text(result.value),
   ),
 )
 ```
 
-Set `layoutBuilder` to replace the complete scanner UI. See [customization](doc/CUSTOMIZATION.md) and [examples](doc/EXAMPLES.md).
+See [customization](doc/CUSTOMIZATION.md) for every option.
 
-## Gallery scanning
+## Example app
 
-The package accepts an image path and leaves file picking to the application. Inject a picker with `ScannerConfig.imagePicker`; the gallery control is shown only when the active engine reports image-analysis support.
-
-```dart
-final picker = ImagePicker();
-final config = ScannerConfig(
-  imagePicker: () async =>
-      (await picker.pickImage(source: ImageSource.gallery))?.path,
-);
-```
-
-The package does not add an image picker dependency. See [installation](doc/INSTALLATION.md) for the optional app dependency and platform notes.
-
-## Examples and development
-
-Run the example application with `cd example && flutter run`. `example/lib/main.dart` is only the entry point and the light/dark theme switch; each demo lives in `example/lib/src/`. The catalogue covers the premium animated scanner, a classic laser, a gradient sweep, pulsing corners, detection boxes, tap to focus, an animated result sheet, morphing mode transitions, continuous scanning, gallery scanning, a headless integration, a reduced-motion scanner, and an animation playground with live controls for every animation, colour, and shape.
-
-```powershell
-dart format --output=none --set-exit-if-changed lib test example/lib example/test
-flutter analyze
-flutter test
+```sh
 cd example
-flutter analyze
-flutter test
-flutter build web --release
+flutter run
 ```
 
-See [architecture](doc/ARCHITECTURE.md), [API reference](doc/API_REFERENCE.md), [testing](doc/TESTING.md), and [publishing](doc/PUBLISHING.md). Physical camera checks must be done on supported devices; automated tests use a mock engine.
+It opens on a list of demos, each showing a different screen or effect.
 
-## Privacy
+## Good to know
 
-Scanned values are delivered to the application in memory. The package does not log, upload, or persist results and never opens scanned URLs automatically. Applications should validate and handle scanned data as untrusted input.
+- Treat scanned text as untrusted input. Check it before opening a link or calling an API.
+- A round or custom frame only changes how it looks. Detection always uses a rectangle.
+- Scanning pauses when the app goes to the background and resumes when it returns.
+- Automated tests use a fake camera, so check scanning on real devices before a release.
+
+## Documentation
+
+[Getting started](doc/GETTING_STARTED.md) · [Customization](doc/CUSTOMIZATION.md) · [API reference](doc/API_REFERENCE.md) · [Platform setup](doc/PLATFORM_SETUP.md) · [Examples](doc/EXAMPLES.md) · [Architecture](doc/ARCHITECTURE.md) · [Testing](doc/TESTING.md) · [Contributing](doc/CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
 ## License
 

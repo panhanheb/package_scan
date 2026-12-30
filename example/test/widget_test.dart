@@ -5,35 +5,33 @@ import 'package:mobileapp_scanner_example/src/catalog.dart';
 
 void main() {
   testWidgets('lists every scanner demo', (tester) async {
+    // Tall enough to lay out every row at once.
+    tester.view
+      ..physicalSize = const Size(600, 2400)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(const ScannerExampleApp());
 
-    expect(find.text(ScannerDemo.premium.title), findsOneWidget);
-    for (final demo in <ScannerDemo>[
-      ScannerDemo.headless,
-      ScannerDemo.playground,
-      ScannerDemo.reducedMotion,
-    ]) {
-      await tester.scrollUntilVisible(
-        find.text(demo.title),
-        300,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text(demo.title), findsOneWidget);
+    for (final demo in ScannerDemo.values) {
+      expect(find.text(demo.title), findsOneWidget, reason: demo.name);
     }
   });
 
-  testWidgets('toggles between the light and dark theme', (tester) async {
+  testWidgets('starts dark and switches to the light theme', (tester) async {
     await tester.pumpWidget(const ScannerExampleApp());
+    ThemeData theme() => Theme.of(tester.element(find.byType(Scaffold)));
+    expect(theme().brightness, Brightness.dark);
 
-    expect(find.byIcon(Icons.light_mode), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.light_mode));
-    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Switch to light theme'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(theme().brightness, Brightness.light);
+    expect(find.byTooltip('Switch to dark theme'), findsOneWidget);
+  });
 
-    expect(find.byIcon(Icons.dark_mode), findsOneWidget);
-    expect(
-      Theme.of(tester.element(find.byType(Scaffold))).brightness,
-      Brightness.light,
-    );
+  test('every demo has its own icon', () {
+    final icons = ScannerDemo.values.map((demo) => demo.icon).toSet();
+    expect(icons, hasLength(ScannerDemo.values.length));
   });
 
   test('every demo builds a usable configuration', () {

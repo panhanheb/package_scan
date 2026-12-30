@@ -11,7 +11,6 @@ screenshots, in place of the drawn scene.
 | `premium.jpg` | the `premium` shot only |
 | `laser.jpg` | the `laser` shot only |
 | `corner-pulse.jpg` | the `corner-pulse` shot only |
-| `glass.jpg` | the `glass` shot only |
 | `detection-boxes.jpg` | the `detection-boxes` shot only |
 
 `.jpg`, `.jpeg`, and `.png` all work. A per-shot file wins over `scene`.
@@ -32,10 +31,8 @@ clone still works.
 - A real code in the shot, roughly centred, sized to sit inside the scan
   frame. The frame covers the middle of the screen.
 - Keep the lower third quiet. The result panel and toolbar sit there, and
-  they are translucent: busy detail behind them is still visible through the
-  blur and makes the text harder to read.
-- Something with light in it. Glass shows whatever sits behind it, so a flat
-  dark photo blurs to a flat dark panel and the effect disappears.
+  they are translucent, so busy detail behind them makes the text harder to
+  read.
 
 ## Before you commit one
 
@@ -50,7 +47,7 @@ These files ship inside the published archive, so:
 
 ## Detection boxes
 
-The `premium`, `glass`, and `detection-boxes` shots draw boxes around codes at
+The `premium` and `detection-boxes` shots draw boxes around codes at
 fixed coordinates in `tool/generate_screenshots.dart`, in a 1000x1600 space.
 They were placed to match the drawn card. With your own photo the boxes will
 not line up until you move those corner values onto the code in your image.

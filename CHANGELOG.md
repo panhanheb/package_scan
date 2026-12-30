@@ -1,5 +1,45 @@
 # Changelog
 
+## Unreleased
+
+### Breaking
+
+- Removed the Liquid Glass UI added in 0.2.0 and 0.3.0: `ScannerThemeData.glass`,
+  `GlassTheme`, `GlassColors`, `GlassBrightness`, `GlassContainer`,
+  `GlassButton`, `GlassIconButton`, `GlassToolbar`, `GlassLoadingIndicator`,
+  `GlassSegmentedControl`, `GlassShutterButton`, and `GlassCaptureBar`. Drop the
+  `glass` argument to get the standard flat look, and use Material widgets in
+  place of the components.
+- Renamed `GlassImagePreview` to `ScannerImagePreview`. Its `theme` is replaced
+  by `foregroundColor` and `controlBackgroundColor`.
+
+### Added
+
+- `FlexibleImageScanner`, a screen that scans codes from a picked image without
+  opening the camera. The application supplies the picker, and `onResults`
+  receives every code found in the image.
+- `ScannerCardScreen`, a full-screen scanner with the camera on a rounded card
+  and labelled flash and upload buttons beneath it.
+- `ScannerCaptureScreen`, a camera-style scanner with a flash switch, zoom
+  choices, a shutter, and import and manual entry buttons.
+- `ScannerConfig.manualCapture` and `FlexibleScannerController.capture`, which
+  accept the code in view on request. Off by default.
+- `FlexibleScannerView.messageInset`, to move messages clear of custom controls.
+- `ScannerGuideScreen`, swipeable onboarding with a dotted scan frame, tips, and
+  skip and next buttons. The application supplies the pages and pictures.
+- Screenshots of the capture screen and the scanning guide on the pub.dev page
+  and in the README.
+- `ScannerOverlayConfig.roundedCorners`, which bends the corner marks along
+  `cornerRadius`. Off by default, so existing overlays are untouched.
+- `ScannerLocalization` strings for the new screens.
+- Image scanning, card and capture layout, and guide demos in the example app, and the camera and
+  photo usage descriptions its iOS build was missing.
+
+### Fixed
+
+- Closing the manual entry dialog no longer uses its text controller after it
+  was disposed.
+
 ## 0.3.0
 
 Camera-app capture chrome, in glass.

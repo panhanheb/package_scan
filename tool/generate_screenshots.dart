@@ -37,27 +37,6 @@ void main() {
   setUpAll(_loadSdkFonts);
 
   _shot(
-    'capture',
-    'Glass capture chrome: mode pills, a shutter, and a dashed scan frame.',
-    const ScannerOverlayConfig(
-      width: 330,
-      height: 330,
-      cornerRadius: 28,
-      cornerLength: 46,
-      opacity: 0.16,
-      borderColor: Colors.white,
-      borderWidth: 4,
-      dashLength: 9,
-      dashGap: 7,
-    ),
-    theme: const ScannerThemeData(
-      glass: GlassTheme.light(),
-      textStyle: TextStyle(color: Color(0xFF11161C)),
-    ),
-    captureChrome: true,
-  );
-
-  _shot(
     'premium',
     'Gradient sweep with a glowing frame and detection boxes.',
     const ScannerOverlayConfig(
@@ -126,38 +105,6 @@ void main() {
   );
 
   _shot(
-    'glass',
-    'Liquid Glass chrome: translucent, blurred controls and result panel.',
-    const ScannerOverlayConfig(
-      width: 330,
-      height: 330,
-      cornerRadius: 22,
-      cornerLength: 34,
-      opacity: 0.34,
-      borderGradient: <Color>[Colors.white, _accent],
-      frameGlowColor: _accent,
-      frameGlowRadius: 8,
-      animation: ScannerAnimationConfig(
-        enabled: true,
-        style: ScannerAnimationStyle.gradientSweep,
-        color: _accent,
-        thickness: 2,
-        glowRadius: 7,
-        sweepExtent: 70,
-      ),
-    ),
-    motion: ScannerMotionConfig.premium(accent: _accent),
-    // Light glass: a frosted white panel over the scene. The text colour has
-    // to come with it, since the default white would vanish on it.
-    theme: const ScannerThemeData(
-      glass: GlassTheme.light(),
-      textStyle: TextStyle(color: Color(0xFF11161C)),
-    ),
-    detections: true,
-    advance: const Duration(milliseconds: 900),
-  );
-
-  _shot(
     'detection-boxes',
     'Animated outlines around every code in view.',
     const ScannerOverlayConfig(
@@ -188,10 +135,8 @@ void _shot(
   String description,
   ScannerOverlayConfig overlay, {
   ScannerMotionConfig motion = const ScannerMotionConfig(),
-  ScannerThemeData theme = const ScannerThemeData(),
   bool detections = false,
   bool multiple = false,
-  bool captureChrome = false,
   Duration advance = Duration.zero,
 }) {
   testWidgets(description, (tester) async {
@@ -221,18 +166,12 @@ void _shot(
       MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: ThemeData(fontFamily: 'Roboto'),
-        home: _Frame(
-          captureChrome: captureChrome,
-          glass: theme.glass,
-          scanner: FlexibleScannerView(
-            showInstructions: false,
-            showControls: !captureChrome,
-            theme: theme,
-            controller: controller,
-            builders: ScannerBuilders(
-              cameraBuilder: (context, engine, controller, constraints) =>
-                  _StandInCamera(photo: photo),
-            ),
+        home: FlexibleScannerView(
+          showInstructions: false,
+          controller: controller,
+          builders: ScannerBuilders(
+            cameraBuilder: (context, engine, controller, constraints) =>
+                _StandInCamera(photo: photo),
           ),
         ),
       ),
@@ -314,74 +253,6 @@ Future<void> _loadSdkFonts() async {
     'roboto-bold.ttf',
   ]);
   await load('MaterialIcons', <String>['materialicons-regular.otf']);
-}
-
-/// Wraps the scanner, optionally adding the glass capture chrome over it.
-///
-/// The mode pills and the capture bar are standalone widgets rather than part
-/// of the packaged scanner, so a shot that shows them composes them here the
-/// same way a consumer would.
-class _Frame extends StatefulWidget {
-  const _Frame({
-    required this.scanner,
-    required this.captureChrome,
-    this.glass,
-  });
-
-  final Widget scanner;
-  final bool captureChrome;
-  final GlassTheme? glass;
-
-  @override
-  State<_Frame> createState() => _FrameState();
-}
-
-class _FrameState extends State<_Frame> {
-  int _mode = 1;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!widget.captureChrome) return widget.scanner;
-    final GlassTheme glass = widget.glass ?? const GlassTheme.light();
-    final Color foreground = glass.resolve(context).foreground;
-
-    return Stack(
-      children: <Widget>[
-        Positioned.fill(child: widget.scanner),
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 30,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              GlassSegmentedControl(
-                items: const <String>['Barcode', 'Product', 'Label'],
-                selectedIndex: _mode,
-                theme: glass,
-                onChanged: (int index) => setState(() => _mode = index),
-              ),
-              const SizedBox(height: 18),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: GlassCaptureBar(
-                  theme: glass,
-                  onCapture: () {},
-                  captureSemanticLabel: 'Capture',
-                  leading: Icon(
-                    Icons.photo_library_outlined,
-                    color: foreground,
-                    size: 26,
-                  ),
-                  trailing: Icon(Icons.qr_code_2, color: foreground, size: 26),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 /// Loads the photo to use as the camera feed for `name`, if one is supplied.
@@ -548,10 +419,8 @@ class _QrPainter extends CustomPainter {
 
 /// Paints the scene the lens is pointed at.
 ///
-/// The lighting here is not decoration. A glass panel shows whatever sits
-/// behind it, so blurring an unlit black frame produces a black panel and the
-/// effect disappears. The key light and the sheen across the near edge of the
-/// desk give the result panel and the toolbar something to refract.
+/// The key light and the sheen across the near edge of the desk keep the frame
+/// from reading as a flat, unlit drawing.
 class _ScenePainter extends CustomPainter {
   const _ScenePainter();
 
@@ -660,7 +529,7 @@ class _ScenePainter extends CustomPainter {
     );
 
     // A sheen across the near edge of the desk, under the result panel and the
-    // toolbar. This is what the glass chrome blurs.
+    // toolbar.
     canvas.drawOval(
       Rect.fromCenter(
         center: Offset(w * 0.52, h * 0.88),
@@ -672,8 +541,8 @@ class _ScenePainter extends CustomPainter {
         ..maskFilter = MaskFilter.blur(BlurStyle.normal, h * 0.05),
     );
 
-    // A cooler bounce on the right, so the glass picks up two tints rather
-    // than one flat wash.
+    // A cooler bounce on the right, so the scene has two tints rather than
+    // one flat wash.
     canvas.drawCircle(
       Offset(w * 0.94, h * 0.71),
       w * 0.36,

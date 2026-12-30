@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'animation.dart';
-import 'glass.dart';
 import 'models.dart';
 import 'overlay.dart';
 
@@ -59,6 +58,7 @@ class ScannerConfig {
     this.imagePicker,
     this.autoCloseOnResult = false,
     this.previewPickedImage = false,
+    this.manualCapture = false,
     this.resultPresentation = ScannerResultPresentation.overlay,
   }) : assert(initialZoom >= 0 && initialZoom <= 1);
 
@@ -88,11 +88,17 @@ class ScannerConfig {
   /// Optional platform image picker. Return an image path or null if cancelled.
   final Future<String?> Function()? imagePicker;
 
-  /// Whether picking an image from the gallery opens a fullscreen glass
+  /// Whether picking an image from the gallery opens a fullscreen
   /// preview of it before the scan result is reported.
   ///
   /// Off by default, so the gallery flow behaves as it always has.
   final bool previewPickedImage;
+
+  /// Whether camera codes wait for [FlexibleScannerController.capture] instead
+  /// of being accepted as soon as they are seen.
+  ///
+  /// Picked images and typed codes are unaffected.
+  final bool manualCapture;
   final bool autoCloseOnResult;
   final ScannerResultPresentation resultPresentation;
 
@@ -116,6 +122,7 @@ class ScannerConfig {
     Future<String?> Function()? imagePicker,
     bool? autoCloseOnResult,
     bool? previewPickedImage,
+    bool? manualCapture,
     ScannerResultPresentation? resultPresentation,
     bool clearScanWindow = false,
     bool clearValidator = false,
@@ -144,6 +151,7 @@ class ScannerConfig {
     imagePicker: clearImagePicker ? null : imagePicker ?? this.imagePicker,
     autoCloseOnResult: autoCloseOnResult ?? this.autoCloseOnResult,
     previewPickedImage: previewPickedImage ?? this.previewPickedImage,
+    manualCapture: manualCapture ?? this.manualCapture,
     resultPresentation: resultPresentation ?? this.resultPresentation,
   );
 }
@@ -163,7 +171,6 @@ class ScannerThemeData {
     this.errorColor = const Color(0xFFFF5252),
     this.detectionColor,
     this.controlBorderRadius = 32,
-    this.glass,
   });
 
   final Color primaryColor;
@@ -184,14 +191,6 @@ class ScannerThemeData {
   final Color? detectionColor;
   final double controlBorderRadius;
 
-  /// Liquid Glass styling for the packaged chrome: controls, status chips,
-  /// the instruction pill, and message panels.
-  ///
-  /// Null, the default, keeps the original flat surfaces, so upgrading does
-  /// not change how an existing integration looks. Set a [GlassTheme] to opt
-  /// in.
-  final GlassTheme? glass;
-
   ScannerThemeData copyWith({
     Color? primaryColor,
     Color? accentColor,
@@ -204,8 +203,6 @@ class ScannerThemeData {
     Color? errorColor,
     Color? detectionColor,
     double? controlBorderRadius,
-    GlassTheme? glass,
-    bool clearGlass = false,
   }) => ScannerThemeData(
     primaryColor: primaryColor ?? this.primaryColor,
     accentColor: accentColor ?? this.accentColor,
@@ -219,7 +216,6 @@ class ScannerThemeData {
     errorColor: errorColor ?? this.errorColor,
     detectionColor: detectionColor ?? this.detectionColor,
     controlBorderRadius: controlBorderRadius ?? this.controlBorderRadius,
-    glass: clearGlass ? null : glass ?? this.glass,
   );
 }
 
@@ -250,6 +246,28 @@ class ScannerLocalization {
     this.imagePreviewEmpty = 'No image selected',
     this.imagePreviewError = 'This image could not be opened.',
     this.closePreview = 'Close preview',
+    this.imageScanTitle = 'Scan image',
+    this.imageScanInstruction = 'Choose an image that contains a code',
+    this.imageScanning = 'Looking for codes…',
+    this.imageScanError = 'This image could not be scanned.',
+    this.imageScanUnsupported =
+        'Image scanning is not available on this device.',
+    this.pickImage = 'Choose image',
+    this.pickAnotherImage = 'Choose another image',
+    this.flashButton = 'Flash',
+    this.uploadImage = 'Upload Image',
+    this.guideSkip = 'Skip',
+    this.guideNext = 'Next',
+    this.guideDone = 'Get started',
+    this.captureInstruction = 'Fit the code in the frame, then tap the button',
+    this.capture = 'Scan the code in view',
+    this.captureEmpty = 'No code in view. Try again.',
+    this.flashOn = 'On',
+    this.flashOff = 'Off',
+    this.zoomWide = 'Wide',
+    this.zoomClose = 'Close',
+    this.importImage = 'Import',
+    this.enterCode = 'Enter code',
   });
 
   final String title;
@@ -286,6 +304,45 @@ class ScannerLocalization {
   final String imagePreviewError;
   final String closePreview;
 
+  /// Title of the image-only scanner.
+  final String imageScanTitle;
+
+  /// Shown by the image scanner before anything is picked.
+  final String imageScanInstruction;
+  final String imageScanning;
+  final String imageScanError;
+
+  /// Shown when the engine cannot analyze images on this platform.
+  final String imageScanUnsupported;
+  final String pickImage;
+  final String pickAnotherImage;
+
+  /// Visible button labels of the card scanner screen.
+  final String flashButton;
+  final String uploadImage;
+
+  /// Buttons of the scanning guide.
+  final String guideSkip;
+  final String guideNext;
+  final String guideDone;
+
+  /// Shown by the capture screen while it has a shutter.
+  final String captureInstruction;
+
+  /// Accessibility label of the shutter.
+  final String capture;
+
+  /// Shown when the shutter is pressed with no code in view.
+  final String captureEmpty;
+
+  /// Visible labels of the capture screen's flash, zoom, and side buttons.
+  final String flashOn;
+  final String flashOff;
+  final String zoomWide;
+  final String zoomClose;
+  final String importImage;
+  final String enterCode;
+
   ScannerLocalization copyWith({
     String? title,
     String? instruction,
@@ -310,6 +367,27 @@ class ScannerLocalization {
     String? imagePreviewEmpty,
     String? imagePreviewError,
     String? closePreview,
+    String? imageScanTitle,
+    String? imageScanInstruction,
+    String? imageScanning,
+    String? imageScanError,
+    String? imageScanUnsupported,
+    String? pickImage,
+    String? pickAnotherImage,
+    String? flashButton,
+    String? uploadImage,
+    String? guideSkip,
+    String? guideNext,
+    String? guideDone,
+    String? captureInstruction,
+    String? capture,
+    String? captureEmpty,
+    String? flashOn,
+    String? flashOff,
+    String? zoomWide,
+    String? zoomClose,
+    String? importImage,
+    String? enterCode,
   }) => ScannerLocalization(
     title: title ?? this.title,
     instruction: instruction ?? this.instruction,
@@ -334,5 +412,26 @@ class ScannerLocalization {
     imagePreviewEmpty: imagePreviewEmpty ?? this.imagePreviewEmpty,
     imagePreviewError: imagePreviewError ?? this.imagePreviewError,
     closePreview: closePreview ?? this.closePreview,
+    imageScanTitle: imageScanTitle ?? this.imageScanTitle,
+    imageScanInstruction: imageScanInstruction ?? this.imageScanInstruction,
+    imageScanning: imageScanning ?? this.imageScanning,
+    imageScanError: imageScanError ?? this.imageScanError,
+    imageScanUnsupported: imageScanUnsupported ?? this.imageScanUnsupported,
+    pickImage: pickImage ?? this.pickImage,
+    pickAnotherImage: pickAnotherImage ?? this.pickAnotherImage,
+    flashButton: flashButton ?? this.flashButton,
+    uploadImage: uploadImage ?? this.uploadImage,
+    guideSkip: guideSkip ?? this.guideSkip,
+    guideNext: guideNext ?? this.guideNext,
+    guideDone: guideDone ?? this.guideDone,
+    captureInstruction: captureInstruction ?? this.captureInstruction,
+    capture: capture ?? this.capture,
+    captureEmpty: captureEmpty ?? this.captureEmpty,
+    flashOn: flashOn ?? this.flashOn,
+    flashOff: flashOff ?? this.flashOff,
+    zoomWide: zoomWide ?? this.zoomWide,
+    zoomClose: zoomClose ?? this.zoomClose,
+    importImage: importImage ?? this.importImage,
+    enterCode: enterCode ?? this.enterCode,
   );
 }

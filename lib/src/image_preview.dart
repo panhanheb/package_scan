@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'animation.dart';
-import 'glass.dart';
 
 /// Crossfades between images, scaling the incoming one up as it arrives.
 ///
@@ -84,7 +83,7 @@ class AnimatedImageSwitcher extends StatelessWidget {
       frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
         if (wasSynchronouslyLoaded || frame != null) return child;
         return loadingBuilder?.call(context) ??
-            const Center(child: GlassLoadingIndicator());
+            const Center(child: CircularProgressIndicator());
       },
       errorBuilder: (context, error, stackTrace) =>
           errorBuilder?.call(context, error) ??
@@ -95,14 +94,13 @@ class AnimatedImageSwitcher extends StatelessWidget {
   }
 }
 
-/// A fullscreen glass image viewer with pinch-to-zoom, pan, and Hero entry.
+/// A fullscreen image viewer with pinch-to-zoom, pan, and Hero entry.
 ///
 /// Use [show] to push it as a route, or mount it directly for an embedded
-/// viewer. Actions render as glass icon buttons in a floating toolbar.
-class GlassImagePreview extends StatefulWidget {
-  const GlassImagePreview({
+/// viewer. Actions render as icon buttons in a floating toolbar.
+class ScannerImagePreview extends StatefulWidget {
+  const ScannerImagePreview({
     required this.image,
-    this.theme = const GlassTheme(),
     this.title,
     this.actions = const <Widget>[],
     this.onClose,
@@ -110,6 +108,8 @@ class GlassImagePreview extends StatefulWidget {
     this.minScale = 1,
     this.maxScale = 5,
     this.backgroundColor = const Color(0xF2090C10),
+    this.foregroundColor = Colors.white,
+    this.controlBackgroundColor = const Color(0xB3000000),
     this.closeTooltip = 'Close preview',
     this.emptyLabel = 'No image selected',
     this.errorLabel = 'This image could not be opened',
@@ -121,10 +121,9 @@ class GlassImagePreview extends StatefulWidget {
   /// The image to display, or null for the empty state.
   final ImageProvider? image;
 
-  final GlassTheme theme;
   final String? title;
 
-  /// Extra controls shown beside the close button, typically [GlassIconButton].
+  /// Extra controls shown beside the close button, typically [IconButton].
   final List<Widget> actions;
 
   final VoidCallback? onClose;
@@ -136,6 +135,12 @@ class GlassImagePreview extends StatefulWidget {
   final double maxScale;
   final Color backgroundColor;
 
+  /// Colour of the title, messages, and toolbar icons.
+  final Color foregroundColor;
+
+  /// Fill behind the title, messages, and toolbar.
+  final Color controlBackgroundColor;
+
   final String closeTooltip;
   final String emptyLabel;
   final String errorLabel;
@@ -145,7 +150,6 @@ class GlassImagePreview extends StatefulWidget {
   static Future<void> show(
     BuildContext context, {
     required ImageProvider? image,
-    GlassTheme theme = const GlassTheme(),
     String? title,
     List<Widget> actions = const <Widget>[],
     Object? heroTag,
@@ -160,9 +164,8 @@ class GlassImagePreview extends StatefulWidget {
       transitionDuration: const Duration(milliseconds: 280),
       reverseTransitionDuration: const Duration(milliseconds: 220),
       pageBuilder: (context, animation, secondaryAnimation) =>
-          GlassImagePreview(
+          ScannerImagePreview(
             image: image,
-            theme: theme,
             title: title,
             actions: actions,
             heroTag: heroTag,
@@ -178,14 +181,14 @@ class GlassImagePreview extends StatefulWidget {
   );
 
   @override
-  State<GlassImagePreview> createState() => _GlassImagePreviewState();
+  State<ScannerImagePreview> createState() => _ScannerImagePreviewState();
 }
 
-class _GlassImagePreviewState extends State<GlassImagePreview> {
+class _ScannerImagePreviewState extends State<ScannerImagePreview> {
   final TransformationController _transform = TransformationController();
 
   @override
-  void didUpdateWidget(GlassImagePreview oldWidget) {
+  void didUpdateWidget(ScannerImagePreview oldWidget) {
     super.didUpdateWidget(oldWidget);
     // A new image starts unzoomed; keeping the old matrix would crop it.
     if (oldWidget.image != widget.image) _transform.value = Matrix4.identity();
@@ -199,7 +202,6 @@ class _GlassImagePreviewState extends State<GlassImagePreview> {
 
   @override
   Widget build(BuildContext context) {
-    final GlassColors colors = widget.theme.resolve(context);
     return Material(
       color: widget.backgroundColor,
       child: SafeArea(
@@ -207,7 +209,7 @@ class _GlassImagePreviewState extends State<GlassImagePreview> {
           children: <Widget>[
             Positioned.fill(
               child: widget.image == null
-                  ? _message(colors, Icons.image_outlined, widget.emptyLabel)
+                  ? _message(Icons.image_outlined, widget.emptyLabel)
                   : InteractiveViewer(
                       transformationController: _transform,
                       minScale: widget.minScale,
@@ -217,7 +219,6 @@ class _GlassImagePreviewState extends State<GlassImagePreview> {
                         heroTag: widget.heroTag,
                         reducedMotion: widget.reducedMotion,
                         errorBuilder: (context, error) => _message(
-                          colors,
                           Icons.broken_image_outlined,
                           widget.errorLabel,
                         ),
@@ -230,15 +231,17 @@ class _GlassImagePreviewState extends State<GlassImagePreview> {
                 left: 16,
                 right: 16,
                 child: Center(
-                  child: GlassContainer(
-                    theme: widget.theme,
+                  child: _surface(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 18,
                       vertical: 10,
                     ),
                     child: Text(
                       widget.title!,
-                      style: TextStyle(color: colors.foreground, fontSize: 15),
+                      style: TextStyle(
+                        color: widget.foregroundColor,
+                        fontSize: 15,
+                      ),
                     ),
                   ),
                 ),
@@ -248,20 +251,27 @@ class _GlassImagePreviewState extends State<GlassImagePreview> {
               right: 16,
               bottom: 16,
               child: Center(
-                child: GlassToolbar(
-                  theme: widget.theme,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: <Widget>[
-                    ...widget.actions,
-                    GlassIconButton(
-                      icon: Icons.close,
-                      theme: widget.theme,
-                      tooltip: widget.closeTooltip,
-                      semanticLabel: widget.closeTooltip,
-                      reducedMotion: widget.reducedMotion,
-                      onPressed: widget.onClose,
+                child: _surface(
+                  padding: const EdgeInsets.all(6),
+                  child: IconButtonTheme(
+                    data: IconButtonThemeData(
+                      style: IconButton.styleFrom(
+                        foregroundColor: widget.foregroundColor,
+                      ),
                     ),
-                  ],
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 8,
+                      children: <Widget>[
+                        ...widget.actions,
+                        IconButton(
+                          icon: const Icon(Icons.close),
+                          tooltip: widget.closeTooltip,
+                          onPressed: widget.onClose,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -271,19 +281,27 @@ class _GlassImagePreviewState extends State<GlassImagePreview> {
     );
   }
 
-  Widget _message(GlassColors colors, IconData icon, String label) => Center(
-    child: GlassContainer(
-      theme: widget.theme,
+  Widget _surface({
+    required EdgeInsetsGeometry padding,
+    required Widget child,
+  }) => Material(
+    color: widget.controlBackgroundColor,
+    borderRadius: BorderRadius.circular(24),
+    child: Padding(padding: padding, child: child),
+  );
+
+  Widget _message(IconData icon, String label) => Center(
+    child: _surface(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(icon, size: 40, color: colors.foreground),
+          Icon(icon, size: 40, color: widget.foregroundColor),
           const SizedBox(height: 12),
           Text(
             label,
             textAlign: TextAlign.center,
-            style: TextStyle(color: colors.foreground, fontSize: 15),
+            style: TextStyle(color: widget.foregroundColor, fontSize: 15),
           ),
         ],
       ),

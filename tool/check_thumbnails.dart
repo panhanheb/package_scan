@@ -14,8 +14,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 const List<String> _names = <String>[
-  'capture',
-  'glass',
   'premium',
   'laser',
   'corner-pulse',

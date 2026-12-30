@@ -67,6 +67,7 @@ class ScannerOverlayConfig {
     this.frameGlowRadius = 0,
     this.dashLength = 0,
     this.dashGap = 6,
+    this.roundedCorners = false,
   }) : assert(width > 0),
        assert(height > 0),
        assert(borderWidth >= 0),
@@ -109,6 +110,10 @@ class ScannerOverlayConfig {
   /// Gap between dashes. Ignored while [dashLength] is zero.
   final double dashGap;
 
+  /// Bends the corner marks along [cornerRadius] instead of drawing them
+  /// square. Applies to [ScannerOverlayShape.roundedRectangle] only.
+  final bool roundedCorners;
+
   ScannerOverlayConfig copyWith({
     bool? enabled,
     double? width,
@@ -128,6 +133,7 @@ class ScannerOverlayConfig {
     double? frameGlowRadius,
     double? dashLength,
     double? dashGap,
+    bool? roundedCorners,
     bool clearBorderGradient = false,
     bool clearFrameGlowColor = false,
   }) => ScannerOverlayConfig(
@@ -153,6 +159,7 @@ class ScannerOverlayConfig {
     frameGlowRadius: frameGlowRadius ?? this.frameGlowRadius,
     dashLength: dashLength ?? this.dashLength,
     dashGap: dashGap ?? this.dashGap,
+    roundedCorners: roundedCorners ?? this.roundedCorners,
   );
 
   /// Interpolate two overlay configurations.
@@ -191,6 +198,7 @@ class ScannerOverlayConfig {
       frameGlowRadius: ui.lerpDouble(a.frameGlowRadius, b.frameGlowRadius, t)!,
       dashLength: ui.lerpDouble(a.dashLength, b.dashLength, t)!,
       dashGap: ui.lerpDouble(a.dashGap, b.dashGap, t)!,
+      roundedCorners: past ? a.roundedCorners : b.roundedCorners,
     );
   }
 
@@ -215,7 +223,8 @@ class ScannerOverlayConfig {
           other.frameGlowColor == frameGlowColor &&
           other.frameGlowRadius == frameGlowRadius &&
           other.dashLength == dashLength &&
-          other.dashGap == dashGap;
+          other.dashGap == dashGap &&
+          other.roundedCorners == roundedCorners;
 
   @override
   int get hashCode => Object.hash(
@@ -237,6 +246,7 @@ class ScannerOverlayConfig {
     frameGlowRadius,
     dashLength,
     dashGap,
+    roundedCorners,
   );
 }
 
@@ -661,7 +671,38 @@ class ScannerOverlayPainter extends CustomPainter {
     return result;
   }
 
-  List<Path> _cornerPaths(Rect rect, double length) => <Path>[
+  List<Path> _cornerPaths(Rect rect, double length) {
+    if (!config.roundedCorners ||
+        config.shape != ScannerOverlayShape.roundedRectangle) {
+      return _squareCornerPaths(rect, length);
+    }
+    final double r = math.min(config.cornerRadius, length);
+    final Radius radius = Radius.circular(r);
+    return <Path>[
+      Path()
+        ..moveTo(rect.left, rect.top + length)
+        ..lineTo(rect.left, rect.top + r)
+        ..arcToPoint(Offset(rect.left + r, rect.top), radius: radius)
+        ..lineTo(rect.left + length, rect.top),
+      Path()
+        ..moveTo(rect.right - length, rect.top)
+        ..lineTo(rect.right - r, rect.top)
+        ..arcToPoint(Offset(rect.right, rect.top + r), radius: radius)
+        ..lineTo(rect.right, rect.top + length),
+      Path()
+        ..moveTo(rect.right, rect.bottom - length)
+        ..lineTo(rect.right, rect.bottom - r)
+        ..arcToPoint(Offset(rect.right - r, rect.bottom), radius: radius)
+        ..lineTo(rect.right - length, rect.bottom),
+      Path()
+        ..moveTo(rect.left + length, rect.bottom)
+        ..lineTo(rect.left + r, rect.bottom)
+        ..arcToPoint(Offset(rect.left, rect.bottom - r), radius: radius)
+        ..lineTo(rect.left, rect.bottom - length),
+    ];
+  }
+
+  List<Path> _squareCornerPaths(Rect rect, double length) => <Path>[
     Path()
       ..moveTo(rect.left, rect.top + length)
       ..lineTo(rect.left, rect.top)

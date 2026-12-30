@@ -90,12 +90,12 @@ void main() {
     });
   });
 
-  group('GlassImagePreview', () {
+  group('ScannerImagePreview', () {
     testWidgets('zooms and pans within the configured scale range', (
       tester,
     ) async {
       await tester.pumpWidget(
-        _host(GlassImagePreview(image: _image(), maxScale: 4)),
+        _host(ScannerImagePreview(image: _image(), maxScale: 4)),
       );
       final InteractiveViewer viewer = tester.widget(
         find.byType(InteractiveViewer),
@@ -108,7 +108,9 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(
-        _host(const GlassImagePreview(image: null, emptyLabel: 'Nothing here')),
+        _host(
+          const ScannerImagePreview(image: null, emptyLabel: 'Nothing here'),
+        ),
       );
       expect(find.text('Nothing here'), findsOneWidget);
       expect(find.byType(InteractiveViewer), findsNothing);
@@ -118,14 +120,14 @@ void main() {
       int closed = 0;
       await tester.pumpWidget(
         _host(
-          GlassImagePreview(
+          ScannerImagePreview(
             image: _image(),
             closeTooltip: 'Close preview',
             onClose: () => closed++,
           ),
         ),
       );
-      await tester.tap(find.byType(GlassIconButton));
+      await tester.tap(find.byType(IconButton));
       expect(closed, 1);
     });
 
@@ -134,20 +136,20 @@ void main() {
     ) async {
       await tester.pumpWidget(
         _host(
-          GlassImagePreview(
+          ScannerImagePreview(
             image: _image(),
             actions: <Widget>[
-              GlassIconButton(icon: Icons.refresh, onPressed: () {}),
+              IconButton(icon: const Icon(Icons.refresh), onPressed: () {}),
             ],
           ),
         ),
       );
-      expect(find.byType(GlassIconButton), findsNWidgets(2));
+      expect(find.byType(IconButton), findsNWidgets(2));
     });
 
     testWidgets('shows the title when one is given', (tester) async {
       await tester.pumpWidget(
-        _host(GlassImagePreview(image: _image(), title: 'Picked image')),
+        _host(ScannerImagePreview(image: _image(), title: 'Picked image')),
       );
       expect(find.text('Picked image'), findsOneWidget);
     });
@@ -159,7 +161,7 @@ void main() {
             body: Builder(
               builder: (context) => TextButton(
                 onPressed: () =>
-                    GlassImagePreview.show(context, image: _image()),
+                    ScannerImagePreview.show(context, image: _image()),
                 child: const Text('open'),
               ),
             ),
@@ -170,17 +172,17 @@ void main() {
       await tester.tap(find.text('open'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byType(GlassImagePreview), findsOneWidget);
+      expect(find.byType(ScannerImagePreview), findsOneWidget);
 
-      await tester.tap(find.byType(GlassIconButton));
+      await tester.tap(find.byType(IconButton));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byType(GlassImagePreview), findsNothing);
+      expect(find.byType(ScannerImagePreview), findsNothing);
     });
 
     testWidgets('resets the zoom when the image is replaced', (tester) async {
       final MemoryImage first = _image();
-      await tester.pumpWidget(_host(GlassImagePreview(image: first)));
+      await tester.pumpWidget(_host(ScannerImagePreview(image: first)));
 
       final TransformationController controller = tester
           .widget<InteractiveViewer>(find.byType(InteractiveViewer))
@@ -189,7 +191,7 @@ void main() {
       await tester.pump();
       expect(controller.value.storage[0], 2);
 
-      await tester.pumpWidget(_host(GlassImagePreview(image: _image())));
+      await tester.pumpWidget(_host(ScannerImagePreview(image: _image())));
       await tester.pump();
       expect(controller.value.storage[0], 1);
     });

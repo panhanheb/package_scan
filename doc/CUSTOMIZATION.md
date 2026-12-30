@@ -44,7 +44,7 @@ Disable the package overlay with `overlay: const ScannerOverlayConfig(enabled: f
 
 `ScannerAnimationConfig` supports vertical, horizontal, and dual lasers, a gradient sweep, pulse, breathing, pulsing corners, border, success, and error styles. It accepts duration, curve, colour, thickness, travel direction, bounce behaviour, glow radius, sweep thickness, and trail length. Set `enabled: false` to stop it. Frame glow and a gradient border come from `ScannerOverlayConfig.frameGlowRadius`, `frameGlowColor`, and `borderGradient`.
 
-Everything else — detection outlines, the success burst, the focus reticle, frame transitions, and the result sheet — is configured through `ScannerConfig.motion`. See the animation section of the README for the full set and `doc/API_REFERENCE.md` for each type.
+Everything else — detection outlines, the success burst, the focus reticle, frame transitions, and the result sheet — is configured through `ScannerConfig.motion`. See [Motion](#motion) for the full set and the [API reference](API_REFERENCE.md) for each type.
 
 The default overlay and every motion widget respect `MediaQuery.disableAnimations`. Pass `reducedMotion` to `FlexibleScanner`, `FlexibleScannerView`, or an individual motion widget to force a value, and set `ScannerMotionConfig.respectReducedMotion` to `false` to ignore the platform setting. Custom animation builders should follow the same preference; `scannerReducedMotion(context)` reads it.
 
@@ -58,102 +58,7 @@ Select `ScannerResultPresentation.none`, `overlay`, `dialog`, or `bottomSheet`. 
 
 `ScannerThemeData` sets primary and accent colours, success, error, and detection colours, overlay and control backgrounds, text style, icon size, control size, and control corner radius. The example animation playground updates the animation style and direction, frame shape, border style, detection box style, speed, glow, dimensions, dim opacity, and accent colour while the camera is active, and can disable all motion to preview the reduced-motion path.
 
-## Liquid Glass
-
-`ScannerThemeData.glass` is null by default, which keeps the flat chrome this
-package shipped before `0.2.0`. Assigning a `GlassTheme` re-renders the
-controls, status chips, instruction pill, and message panels as translucent,
-blurred surfaces:
-
-```dart
-FlexibleScanner(
-  theme: ScannerThemeData(
-    accentColor: const Color(0xFF69F0AE),
-    glass: const GlassTheme(blur: 22, opacity: 0.22, borderRadius: 28),
-  ),
-)
-```
-
-Pass `GlassBrightness.light` for glass over bright content, or
-`GlassBrightness.system` to follow the ambient `Theme`. `GlassTheme.resolve`
-returns the same `GlassColors` the packaged widgets use, so a custom builder
-can match them:
-
-```dart
-ScannerBuilders(
-  controlsBuilder: (context, controller, state) {
-    const theme = GlassTheme();
-    final colors = theme.resolve(context);
-    return GlassToolbar(
-      theme: theme,
-      children: <Widget>[
-        GlassIconButton(
-          icon: Icons.flashlight_on,
-          color: colors.foreground,
-          // Nested glass: no second blur pass over the bar's own.
-          theme: theme.copyWith(blur: 0, elevation: 0),
-          onPressed: controller.toggleTorch,
-        ),
-      ],
-    );
-  },
-)
-```
-
-Blur is the expensive part. Use `GlassTheme.performance()` on low-end devices,
-and blur a container rather than each of its children.
-
-## Capture chrome
-
-Three widgets build the capture surface of a camera app. They are standalone:
-compose them over `FlexibleScannerView` with `showControls: false`.
-
-```dart
-Stack(
-  children: <Widget>[
-    Positioned.fill(
-      child: FlexibleScannerView(
-        controller: controller,
-        showControls: false,
-        theme: const ScannerThemeData(
-          glass: GlassTheme.light(),
-          textStyle: TextStyle(color: Color(0xFF11161C)),
-          // A dashed frame, as a camera app draws it.
-          // overlay lives in ScannerConfig, see below.
-        ),
-      ),
-    ),
-    Positioned(
-      left: 0,
-      right: 0,
-      bottom: 30,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          GlassSegmentedControl(
-            items: const <String>['Barcode', 'Product', 'Label'],
-            selectedIndex: mode,
-            theme: const GlassTheme.light(),
-            onChanged: (int index) => setState(() => mode = index),
-          ),
-          const SizedBox(height: 18),
-          GlassCaptureBar(
-            theme: const GlassTheme.light(),
-            onCapture: controller.captureImage,
-            leading: const Icon(Icons.photo_library_outlined),
-            trailing: const Icon(Icons.qr_code_2),
-          ),
-        ],
-      ),
-    ),
-  ],
-)
-```
-
-`GlassCaptureBar` reserves equal width on both sides, so the shutter stays
-centred whatever the actions are. Pass `null` for either side.
-
-### Dashed scan frame
+## Dashed scan frame
 
 ```dart
 ScannerConfig(
@@ -167,3 +72,182 @@ ScannerConfig(
 
 `dashLength: 0` is the default and draws an unbroken line. The dash applies
 to the corner marks and to `ScannerOverlayBorderStyle.full` alike.
+
+## Motion
+
+Motion lives in `ScannerMotionConfig`, which is passed through `ScannerConfig.motion`. Everything is off by default, so upgrading does not change how an existing scanner looks.
+
+```dart
+FlexibleScanner(
+  config: ScannerConfig(
+    motion: ScannerMotionConfig.premium(accent: const Color(0xFF69F0AE)),
+    overlay: ScannerOverlayConfig(
+      frameGlowColor: const Color(0xFF69F0AE),
+      frameGlowRadius: 10,
+      borderGradient: const <Color>[Colors.white, Color(0xFF69F0AE)],
+      animation: const ScannerAnimationConfig(
+        enabled: true,
+        style: ScannerAnimationStyle.gradientSweep,
+        color: Color(0xFF69F0AE),
+        duration: Duration(milliseconds: 2200),
+        bounce: false,
+        glowRadius: 8,
+        sweepExtent: 70,
+      ),
+    ),
+  ),
+)
+```
+
+### Overlay animations
+
+`ScannerAnimationStyle` drives a `CustomPainter` inside a `RepaintBoundary`, so a running animation repaints only the overlay layer and never the camera preview.
+
+| Style | Effect |
+| --- | --- |
+| `verticalLaser` / `horizontalLaser` | A laser line sweeping across the window, optionally with `glowRadius` and a fading `trailExtent`. |
+| `dualLaser` | Two lines travelling in opposite directions. |
+| `gradientSweep` | A translucent band of `sweepExtent` thickness; override the ramp with `gradientColors`. |
+| `cornerPulse` | Corner marks that grow and glow in place. |
+| `breathing` | The whole frame breathes between a dim and a bright state. |
+| `pulse`, `border`, `success`, `error` | The styles from `0.1.x`, unchanged. |
+
+`direction` picks the travel axis for the laser and sweep styles, and `bounce` chooses between reversing at each end and restarting from the beginning.
+
+### Detection bounding boxes
+
+`FlexibleScannerController.detections` reports the outline of every barcode in the current frame, including codes suppressed as duplicates, so an overlay can track a code that is visible but not accepted. It carries geometry and format only — decoded values arrive through `ScannerResult`.
+
+```dart
+ScannerDetectionBoxes(
+  detections: controller.detections,
+  config: const ScannerDetectionBoxConfig(
+    enabled: true,
+    style: ScannerDetectionBoxStyle.polygon,
+    color: Colors.cyanAccent,
+    glowRadius: 8,
+  ),
+)
+```
+
+Corners arrive in camera-input coordinates. `ScannerPreviewTransform.fit` maps them onto the preview using the same `BoxFit` the preview is drawn with, and swaps the image axes when the sensor reports a landscape buffer for a portrait preview. Pass the same `previewFit` to the scanner view and to the boxes, or outlines will not line up.
+
+### Success, focus, and transitions
+
+- `ScannerSuccessAnimation` plays a ring burst and a drawn checkmark once per accepted result. Set `ScannerMotionConfig.success`, or replace the layer with `ScannerBuilders.successBuilder`.
+- `ScannerFocusReticle` adds a tap-to-focus gesture and an animated reticle. The reticle is always available; moving the camera's focus point works on Android and iOS only, which `ScannerSnapshot.supportsFocusPoint` reports. `FlexibleScannerController.setFocusPoint` resolves without doing anything elsewhere, so a tap handler can call it unconditionally.
+- `ScannerAnimatedOverlay` morphs between two `ScannerOverlayConfig` values with `TweenAnimationBuilder`, which is how the scanner frame changes shape when the scanning mode changes. Geometry and colours interpolate; discrete values such as `shape` snap at the midpoint.
+- `showScannerResultSheet` presents a result in a bottom sheet timed to `ScannerResultSheetConfig`.
+- `ScannerFlashlightButton` cross-fades and rotates between torch states and pulses a halo while the torch is on.
+
+### Accessibility and performance
+
+- Every animation honours the platform reduced-motion setting through `MediaQuery.disableAnimations`. Set `ScannerMotionConfig.respectReducedMotion` to `false` to opt out, or pass `reducedMotion` to `FlexibleScanner`, `FlexibleScannerView`, and the individual motion widgets to force a value in tests.
+- `ScannerMotionConfig.none` and `ScannerMotionConfig(enabled: false)` disable all motion while keeping the layout.
+- Animated layers each sit in their own `RepaintBoundary`, painters implement `shouldRepaint` against value-equal configurations, and all scanner painters opt out of hit testing so the overlay never swallows a tap aimed at the preview.
+- Controls carry semantic labels and toggle state; the torch button reports `isToggled`, and the success animation is announced as a live region.
+
+## Image preview
+
+`AnimatedImageSwitcher` crossfades between any two `ImageProvider`s and keeps
+the source aspect ratio, with builders for the empty, loading, and error
+states:
+
+```dart
+AnimatedImageSwitcher(
+  image: picked,                      // null shows emptyBuilder
+  heroTag: path,
+  emptyBuilder: (context) => const Text('No image picked yet'),
+)
+```
+
+`ScannerImagePreview` opens an image fullscreen with pinch-to-zoom, pan, a `Hero`
+transition, and an action toolbar:
+
+```dart
+await ScannerImagePreview.show(
+  context,
+  image: scannerImageFromPath(path),
+  title: 'Picked image',
+  heroTag: path,
+);
+```
+
+`scannerImageFromPath` resolves a picker path on every supported platform: a
+file image on mobile and desktop, an object URL on the web.
+
+To show that preview automatically when someone scans from the gallery, set
+`previewPickedImage`. It is off by default, so the gallery flow is unchanged
+unless you ask for it:
+
+```dart
+const ScannerConfig(previewPickedImage: true)
+```
+
+## Card layout
+
+`ScannerCardScreen` puts the camera on a rounded card, with a title and close button over it and flash and upload buttons beneath:
+
+```dart
+ScannerCardScreen(
+  title: 'My scanner',
+  config: ScannerConfig(
+    overlay: ScannerCardScreen.defaultOverlay,
+    imagePicker: () async =>
+        (await ImagePicker().pickImage(source: ImageSource.gallery))?.path,
+  ),
+)
+```
+
+The upload button is hidden until `imagePicker` is set. For the curved corner marks on any other scanner, set `ScannerOverlayConfig.roundedCorners`.
+
+## Capture screen
+
+`ScannerCaptureScreen` has a flash switch and close button on top, and zoom choices, a shutter, and import and manual entry buttons underneath. Start from its `defaultConfig`:
+
+```dart
+ScannerCaptureScreen(
+  title: 'Scan a product',
+  config: ScannerCaptureScreen.defaultConfig.copyWith(
+    mode: ScannerMode.continuous,
+    imagePicker: pickImagePath,
+  ),
+  zoomPresets: const [
+    ScannerZoomPreset(label: 'Wide', zoom: 0),
+    ScannerZoomPreset(label: 'Close', zoom: 0.3),
+  ],
+)
+```
+
+- The shutter accepts the code in view and does not save a photo. Pressing it with no code in view shows `ScannerLocalization.captureEmpty`.
+- Zoom runs from 0, the widest view, to 1. How much each step magnifies depends on the device, so the default labels do not name a factor. An iPhone with several lenses starts between the two choices.
+- The flash is on or off. The engine cannot switch to an automatic flash while the camera runs.
+- Zoom and import are hidden, and the flash is disabled, where the device does not support them. Hide any button with its style in `ScannerBuilders`, such as `manualEntry: ScannerControlStyle(visible: false)`.
+
+To put a shutter on your own layout, set `ScannerConfig.manualCapture` and call `controller.capture()`. It returns the accepted results, or an empty list when no code is in view.
+
+## Scanning guide
+
+`ScannerGuideScreen` explains how to scan before the camera opens. Supply the pages, and open the scanner from `onDone`:
+
+```dart
+ScannerGuideScreen(
+  pages: [
+    ScannerGuidePage(
+      title: 'Capture the full code',
+      background: Image.asset('assets/guide.jpg', fit: BoxFit.cover),
+      labels: const [ScannerGuideLabel(icon: Icons.qr_code_2, text: 'QR code')],
+      tips: const [
+        ScannerGuideTip(
+          icon: Icons.center_focus_strong,
+          title: 'Scan frame',
+          description: 'Fit the entire code in the scan lines.',
+        ),
+      ],
+    ),
+  ],
+  onDone: openScanner,
+)
+```
+
+The package does not store whether the guide has been seen.

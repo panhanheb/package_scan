@@ -12,6 +12,15 @@ ThemeData buildExampleTheme(Brightness brightness) {
   return ThemeData(
     colorScheme: scheme,
     useMaterial3: true,
+    // A soft fade in place of the default zoom. Phones and macOS keep their
+    // native transitions and back gestures.
+    pageTransitionsTheme: PageTransitionsTheme(
+      builders: <TargetPlatform, PageTransitionsBuilder>{
+        ...const PageTransitionsTheme().builders,
+        TargetPlatform.windows: const FadeForwardsPageTransitionsBuilder(),
+        TargetPlatform.linux: const FadeForwardsPageTransitionsBuilder(),
+      },
+    ),
     listTileTheme: const ListTileThemeData(
       contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 4),
     ),

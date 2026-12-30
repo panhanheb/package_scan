@@ -1568,6 +1568,6 @@ Future<T?> showScannerResultSheet<T>({
 
 /// Alias for [ScannerAnimatedOverlay].
 ///
-/// The overlay was named before the glass components landed; this spelling
+/// The overlay kept its original name; this spelling
 /// matches the `Animated…` prefix the other animated widgets use.
 typedef AnimatedScannerOverlay = ScannerAnimatedOverlay;

@@ -6,6 +6,11 @@ The stable import is `package:mobileapp_scanner/mobileapp_scanner.dart`.
 
 - `FlexibleScanner`: full-screen scaffold; creates a controller when none is supplied.
 - `FlexibleScannerView`: embeddable camera, overlay, messages, and controls without a scaffold.
+- `ScannerCardScreen`: full-screen scanner with a rounded camera card and labelled flash and upload buttons beneath it. `defaultOverlay` is the matching curved frame.
+- `ScannerCaptureScreen`: camera-app layout with a flash switch, zoom choices, a shutter, and import and manual entry buttons. `defaultConfig` turns on `ScannerConfig.manualCapture`; `ScannerZoomPreset` describes a zoom choice.
+- `ScannerConfig.manualCapture` and `FlexibleScannerController.capture()`: hold camera codes until a shutter of your own asks for the one in view.
+- `ScannerGuideScreen`: onboarding built from `ScannerGuidePage`, `ScannerGuideTip`, and `ScannerGuideLabel`. Never opens the camera; skipping calls `onSkip`, or `onDone` when it is null.
+- `FlexibleImageScanner`: full-screen image scanner that never starts the camera. Requires `imagePicker`; `onResults` receives the codes found in each image, and `resultBuilder` replaces the default result entry. A supplied `engine` stays owned by the caller.
 - `ScannerOverlay`: default dim and cutout visual.
 - `ScannerOverlayPainter`: painter used by `ScannerOverlay`, also usable in custom layouts.
 - `ScannerAnimatedOverlay`, `ScannerDetectionBoxes`, `ScannerSuccessAnimation`, `ScannerFocusReticle`, `ScannerFlashlightButton`, and `ScannerResultSheet`: the animated layers and controls. See "Motion and animation" below.

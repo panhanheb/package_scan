@@ -31,7 +31,12 @@ class FlexibleScannerController with WidgetsBindingObserver {
     _captureSubscription = this.engine.captures.listen(
       (capture) {
         _publishDetections(capture);
-        unawaited(_processCapture(capture));
+        if (config.manualCapture) {
+          _latestCapture = capture;
+          _latestCaptureAt = DateTime.now();
+        } else {
+          unawaited(_processCapture(capture));
+        }
       },
       onError: (Object error, StackTrace stackTrace) =>
           _handleEngineError(error),
@@ -61,6 +66,10 @@ class FlexibleScannerController with WidgetsBindingObserver {
   bool _disposed = false;
   int _generation = 0;
   DateTime? _lastAcceptedCapture;
+
+  /// Most recent frame, held in memory for [capture] in manual mode only.
+  ScannerEngineCapture? _latestCapture;
+  DateTime? _latestCaptureAt;
   Future<void>? _disposeFuture;
 
   /// Observable high-level state.
@@ -121,6 +130,7 @@ class FlexibleScannerController with WidgetsBindingObserver {
     _manualPause = true;
     _resumeAfterLifecycle = false;
     await engine.pause();
+    _latestCapture = null;
     if (!_disposed) _state.value = ScannerState.paused;
   });
 
@@ -167,6 +177,30 @@ class FlexibleScannerController with WidgetsBindingObserver {
       () => target.setFocusPoint(
         Offset(position.dx.clamp(0, 1), position.dy.clamp(0, 1)),
       ),
+    );
+  }
+
+  /// Accept the code the camera sees right now, for a shutter button.
+  ///
+  /// Requires [ScannerConfig.manualCapture]. Goes through the same validation,
+  /// feedback, and [results] stream as automatic scanning, except that a
+  /// repeated code is accepted, because the user asked for it. Returns an
+  /// empty list when no code has been in view for about a second.
+  Future<List<ScannerResult>> capture() async {
+    _ensureUsable();
+    final latest = _latestCapture;
+    final seenAt = _latestCaptureAt;
+    if (latest == null || seenAt == null) return const <ScannerResult>[];
+    // An engine reports frames no more often than the detection timeout.
+    final freshFor =
+        const Duration(milliseconds: 800) + config.detectionTimeout;
+    if (DateTime.now().difference(seenAt) > freshFor) {
+      return const <ScannerResult>[];
+    }
+    return _processCapture(
+      latest,
+      ignoreCooldown: true,
+      ignoreDuplicates: true,
     );
   }
 
@@ -262,6 +296,7 @@ class FlexibleScannerController with WidgetsBindingObserver {
   Future<List<ScannerResult>> _processCapture(
     ScannerEngineCapture capture, {
     bool ignoreCooldown = false,
+    bool ignoreDuplicates = false,
   }) async {
     if (_disposed || _disposing || capture.barcodes.isEmpty) {
       return const <ScannerResult>[];
@@ -290,6 +325,7 @@ class FlexibleScannerController with WidgetsBindingObserver {
       final key = '${barcode.format.name}:${barcode.value}';
       final scannedAt = _recentCodes[key];
       if (config.preventDuplicates &&
+          !ignoreDuplicates &&
           scannedAt != null &&
           now.difference(scannedAt) <= config.duplicateWindow) {
         continue;
@@ -355,6 +391,8 @@ class FlexibleScannerController with WidgetsBindingObserver {
   }
 
   void _clearDetections() {
+    _latestCapture = null;
+    _latestCaptureAt = null;
     if (_disposed || _disposing) return;
     if (_detections.value.isEmpty) return;
     _detections.value = ScannerDetectionFrame(

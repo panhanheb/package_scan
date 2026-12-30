@@ -98,3 +98,17 @@ final controller = FlexibleScannerController(
 ```
 
 The default gallery control calls the injected picker and then `controller.scanImage(path)`. Picking and photo-library permission remain the app's responsibility.
+
+To scan images without a camera at all, use `FlexibleImageScanner`:
+
+```dart
+FlexibleImageScanner(
+  imagePicker: () async =>
+      (await ImagePicker().pickImage(source: ImageSource.gallery))?.path,
+  onResults: (results) {
+    for (final result in results.where((result) => result.isValid)) {
+      // Use result.value.
+    }
+  },
+)
+```

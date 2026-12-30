@@ -31,6 +31,8 @@ Before a release, test at least one supported Android device and one physical iO
 - Front/back camera switching, torch availability, and zoom control on devices with different capabilities.
 - Supported barcode formats, multiple codes in one frame, duplicate suppression, and the scan window.
 - Gallery image analysis on supported platforms, including cancellation and an image with no supported code.
+- `FlexibleImageScanner` with one code, several codes, no code, and an unreadable file, confirming that no camera permission prompt appears.
+- `ScannerCaptureScreen`: the shutter with a code in view, just after it leaves, and with none; the flash switch; and both zoom choices, on Android and on an iPhone with several lenses.
 - Landscape rotation, different safe-area insets, and reduced-motion accessibility.
 - Detection bounding boxes tracking real codes as the device moves, in portrait and landscape, on Android (where the sensor buffer is usually landscape) and on iOS. Automated tests verify the coordinate mapping but not the sensor orientation a given device reports.
 - Tap to focus on Android and iOS, including that the reticle still animates on platforms where the engine has no focus point.

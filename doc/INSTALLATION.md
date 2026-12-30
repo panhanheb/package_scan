@@ -2,12 +2,11 @@
 
 ## Add the package
 
-```yaml
-dependencies:
-  mobileapp_scanner: ^0.1.0
+```sh
+flutter pub add mobileapp_scanner
 ```
 
-Run `flutter pub get`. The package uses `mobile_scanner` as its default engine and `material_ui` for the default Material widgets. It requires Flutter 3.47+ and Dart 3.13+.
+The package uses `mobile_scanner` as its default engine and `material_ui` for the default Material widgets. It requires Flutter 3.47+ and Dart 3.13+.
 
 ## Optional image picker
 

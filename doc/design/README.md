@@ -1,6 +1,6 @@
 # Design references
 
-Reference images collected while building the glass capture chrome. They are
+Reference images collected while building the capture chrome. They are
 **not** this package's UI: they are other applications, kept here only to
 compare against.
 
